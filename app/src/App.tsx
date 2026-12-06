@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { useAuth } from './lib/auth'
 import { supabaseConfigurado } from './lib/supabase'
@@ -10,6 +10,7 @@ import Empresa from './pages/Empresa'
 import Entrada from './pages/Entrada'
 import Estoque from './pages/Estoque'
 import ExportarNfe from './pages/ExportarNfe'
+import IntegracaoVE from './pages/IntegracaoVE'
 import Inicio from './pages/Inicio'
 import Login, { AguardandoLiberacao } from './pages/Login'
 import Mais from './pages/Mais'
@@ -22,6 +23,12 @@ import Relatorios from './pages/Relatorios'
 import Usuarios from './pages/Usuarios'
 import TabelasPreco from './pages/TabelasPreco'
 import Impressora from './pages/Impressora'
+import Carga from './pages/Carga'
+import Categorias from './pages/Categorias'
+import CatalogoCliente from './pages/CatalogoCliente'
+import PedidosCatalogo from './pages/PedidosCatalogo'
+import EntradasHistorico from './pages/EntradasHistorico'
+import ContasReceber from './pages/ContasReceber'
 
 function SoGestor({ children }: { children: ReactNode }) {
   const { gestor } = useAuth()
@@ -30,6 +37,7 @@ function SoGestor({ children }: { children: ReactNode }) {
 
 export default function App() {
   const { session, perfil, carregando } = useAuth()
+  const local = useLocation()
 
   if (!supabaseConfigurado) {
     return (
@@ -38,6 +46,10 @@ export default function App() {
         <p className="mt-2 text-stone-600">Preencha VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (veja .env.example).</p>
       </div>
     )
+  }
+  // catálogo online do cliente: público, sem login
+  if (local.pathname.startsWith('/c/') || local.pathname === '/loja') {
+    return <Routes><Route path="/c/:token" element={<CatalogoCliente />} /><Route path="/loja" element={<CatalogoCliente />} /></Routes>
   }
   if (carregando) return <div className="flex h-full items-center justify-center text-marca-700">Carregando...</div>
   if (!session) return <Login />
@@ -62,10 +74,16 @@ export default function App() {
         <Route path="mais" element={<Mais />} />
         <Route path="estoque" element={<SoGestor><Estoque /></SoGestor>} />
         <Route path="estoque/entrada" element={<SoGestor><Entrada /></SoGestor>} />
+        <Route path="estoque/entradas" element={<SoGestor><EntradasHistorico /></SoGestor>} />
+        <Route path="catalogo-pedidos" element={<PedidosCatalogo />} />
+        <Route path="carga" element={<SoGestor><Carga /></SoGestor>} />
+        <Route path="receber" element={<SoGestor><ContasReceber /></SoGestor>} />
         <Route path="exportar-nfe" element={<SoGestor><ExportarNfe /></SoGestor>} />
+        <Route path="integracao-ve" element={<SoGestor><IntegracaoVE /></SoGestor>} />
         <Route path="config/empresa" element={<SoGestor><Empresa /></SoGestor>} />
         <Route path="config/usuarios" element={<SoGestor><Usuarios /></SoGestor>} />
         <Route path="config/impressora" element={<Impressora />} />
+        <Route path="config/categorias" element={<SoGestor><Categorias /></SoGestor>} />
         <Route path="config/tabelas" element={<SoGestor><TabelasPreco /></SoGestor>} />
         <Route path="config/tabelas/:id" element={<SoGestor><TabelasPreco /></SoGestor>} />
         <Route path="*" element={<Navigate to="/" replace />} />

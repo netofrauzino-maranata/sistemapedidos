@@ -4,8 +4,9 @@
 //     "clássicas" como a MPT-III. O app Maranata manda o cupom pronto para o RawBT imprimir.
 //  2. Bluetooth direto pelo Chrome: só para impressoras Bluetooth LE (BLE).
 // A configuração fica guardada no próprio celular.
-import { data, dataHora, docFormatado, foneFormatado } from './formato'
+import { dataHora, foneFormatado } from './formato'
 import type { Cliente, CondicaoPagamento, Empresa, FormaPagamento, Pedido, Perfil } from './tipos'
+import { NOME_RELATORIO, porCliente, rotuloCliente, somarItens, totaisCarga, type DadosCarga, type TipoRelatorioCarga } from './carga'
 
 export interface ConfigImpressora {
   modo: 'rawbt' | 'bluetooth'
@@ -92,11 +93,11 @@ class Cupom {
 }
 
 // logo em preto e branco, no tamanho da bobina
-async function logoMonocromatico(larguraPontos: number) {
+async function logoMonocromatico(larguraPontos: number, fator = 0.7) {
   const img = new Image()
   img.src = '/logo.png'
   await img.decode()
-  const larg = Math.floor((larguraPontos * 0.7) / 8) * 8
+  const larg = Math.floor((larguraPontos * fator) / 8) * 8
   const alt = Math.round((img.height * larg) / img.width)
   const cv = document.createElement('canvas'); cv.width = larg; cv.height = alt
   const ctx = cv.getContext('2d')!
@@ -133,48 +134,37 @@ export async function montarCupom(d: DadosCupom, cfg: ConfigImpressora): Promise
   const { pedido: p, cliente: cl, empresa: e } = d
   const troca = d.forma?.conta_como_venda === false
   const end = (o?: { logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null } | null) =>
-    o?.logradouro ? `Endereco:${o.logradouro}, nro.${o.numero || 'SN'}${o.complemento ? ' ' + o.complemento : ''} - Bairro:${o.bairro ?? ''} Cidade:${o.cidade ?? ''} - ${o.uf ?? ''}` : ''
+    o?.logradouro ? `Endereco: ${o.logradouro}, nro.${o.numero || 'SN'}${o.complemento ? ' ' + o.complemento : ''} - Bairro:${o.bairro ?? ''} Cidade:${o.cidade ?? ''} - ${o.uf ?? ''}` : ''
 
-  // ----- empresa (mesmo modelo do app antigo) -----
+  // Modelo do cupom do sistema antigo (Vendas Mobile), 48 colunas na bobina de 80 mm.
+  // ----- cabeçalho: logo pequena, vendedor, data e hora -----
   if (cfg.qr && cfg.qrTopo && cfg.qrTexto) c.qr(cfg.qrTexto)
-  if (cfg.logo) { try { c.imagem(await logoMonocromatico(pontos)) } catch { /* sem logo */ } }
-  c.quebrado(e?.razao_social || 'Maranata Distribuidora')
-  if (e?.nome_fantasia && e.nome_fantasia !== e.razao_social) c.quebrado(e.nome_fantasia)
-  if (e?.cnpj) c.linha('CNPJ ' + e.cnpj)
-  if (e?.ie) c.linha('Insc. Estadual ' + e.ie)
-  if (e?.email) c.linha('Email:' + e.email)
-  if (e?.telefone) c.linha('Fone:' + foneFormatado(e.telefone))
-  const endEmp = end(e)
-  if (endEmp) { c.linha(); c.quebrado(endEmp) }
-  c.linha()
-  c.linha('Data:' + dataHora(new Date().toISOString()))
-  if (d.vendedor?.nome) c.linha('Vend.:' + d.vendedor.nome)
+  if (cfg.logo) { try { c.imagem(await logoMonocromatico(pontos, 0.4)) } catch { /* sem logo */ } }
+  // pedido normal sai sem a linha "PEDIDO nº" (pedido do Neto); troca e orçamento mantêm o título
+  const titulo = p.status === 'orcamento' ? 'ORCAMENTO' : troca ? 'TROCA' : ''
+  if (titulo) c.centro().negrito().linha(titulo).negrito(false).centro(false)
+  if (d.vendedor?.nome) c.linha('Vendedor: ' + d.vendedor.nome)
+  c.linha('Data: ' + dataHora(p.data_pedido).replace(',', ''))
   c.separador()
 
-  // ----- pedido e cliente -----
-  const titulo = p.status === 'orcamento' ? 'ORCAMENTO' : troca ? 'TROCA' : 'PEDIDO'
-  c.negrito().alto().linha(`${titulo}:${p.numero ?? 'provisorio'}`).alto(false).negrito(false)
-  c.linha('Emissao:' + dataHora(p.data_pedido))
-  c.quebrado(`Razao:${cl?.codigo ? cl.codigo + '-' : ''}${cl?.razao_social ?? ''}`)
-  if (cl?.nome_fantasia) c.quebrado('Nome fantasia:' + cl.nome_fantasia)
-  if (cl?.cpf_cnpj) c.linha('CNPJ/CPF:' + docFormatado(cl.cpf_cnpj))
-  if (cl?.ie) c.linha('Insc. Estadual:' + cl.ie)
-  if (cl?.telefone) c.linha('Fone:' + foneFormatado(cl.telefone))
+  // ----- dados do cliente -----
+  c.quebrado('Razao Social: ' + (cl?.razao_social ?? ''))
+  if (cl?.nome_fantasia) c.quebrado('Fantasia: ' + cl.nome_fantasia)
   const endCli = end(cl)
   if (endCli) c.quebrado(endCli)
-  c.linha('Forma cob.:' + (d.forma?.nome ?? ''))
-  c.linha('Cond.pagto.:' + (d.condicao?.nome ?? ''))
-  c.linha('Tabela de preco:' + (d.tabela ?? ''))
-  if (p.data_entrega) c.linha('Entrega:' + data(p.data_entrega))
+  const fones = [cl?.telefone, cl?.whatsapp].filter((f, k, l): f is string => !!f && l.indexOf(f) === k).map(foneFormatado)
+  const contato = [cl?.contato, ...fones].filter(Boolean).join(' - ')
+  if (contato) c.quebrado('Contato: ' + contato)
   c.separador()
 
   // ----- itens, na ordem digitada -----
   c.linha('CODIGO DESCRICAO')
-  c.par('  QTD. UN. VL UNIT', 'VL ITEM')
+  c.par('    QTD. UN. VL UNIT', 'VL ITEM')
   c.separador()
+  c.linha()
   for (const i of p.itens) {
     c.quebrado(`${i.produto_codigo ?? ''} ${(i.produto_nome ?? '').toUpperCase()}`.trim())
-    c.par(`  ${qtdTxt(i.quantidade)} ${(i.unidade ?? '').toLowerCase()} X R$ ${reais(i.preco_unitario)}${i.desconto ? ` -${reais(i.desconto)}` : ''}`, reais(i.total))
+    c.par(`    ${qtdTxt(i.quantidade)} ${(i.unidade ?? '').toLowerCase()} X R$ ${reais(i.preco_unitario)}${i.desconto ? ` -${reais(i.desconto)}` : ''}`, reais(i.total))
     const g = d.gtins?.get(i.produto_id)
     if (cfg.codigoBarras && g) c.ean(g)
   }
@@ -182,19 +172,23 @@ export async function montarCupom(d: DadosCupom, cfg: ConfigImpressora): Promise
 
   // ----- totais -----
   const vols = p.itens.reduce((s, i) => s + Number(i.quantidade), 0)
-  c.par(`${p.itens.length} itens`, `Subtotal:R$ ${reais(p.subtotal)}`)
+  c.par(`${p.itens.length} ${p.itens.length === 1 ? 'item' : 'itens'}`, `Subtotal:R$ ${reais(p.subtotal)}`)
   c.linha(`${qtdTxt(vols)} Vols.`)
+  c.linha()
   const pct = p.subtotal ? Math.round((p.desconto / p.subtotal) * 1000) / 10 : 0
   c.direita(`Desc.(${qtdTxt(pct)}%):R$ ${reais(p.desconto)}`)
-  c.direita(`Frete: R$ ${reais(p.frete)}`)
-  c.negrito().alto().direita(`Total: R$ ${reais(p.total)}`).alto(false).negrito(false)
+  if (Number(p.frete)) c.direita(`Frete:R$ ${reais(p.frete)}`)
+  c.direita(`Total: R$ ${reais(p.total)}`)
   if (p.observacao) { c.linha(); c.quebrado('Obs:' + p.observacao) }
   if (troca) { c.linha(); c.centro().negrito().linha('*** TROCA - NAO E VENDA ***').negrito(false).centro(false) }
 
+  // ----- rodapé (PIX) -----
   const rodape = cfg.rodape || e?.rodape_pedido
-  c.linha()
-  if (rodape) { c.centro(); c.quebrado(rodape); c.centro(false) }
-  c.centro().linha('APP MARANATA PEDIDOS').centro(false)
+  c.linha(); c.linha()
+  c.centro()
+  if (rodape) c.quebrado(rodape)
+  c.linha('APP MARANATA PEDIDOS')
+  c.centro(false)
   if (cfg.qr && !cfg.qrTopo && cfg.qrTexto) { c.linha(); c.qr(cfg.qrTexto) }
   for (let k = 0; k < Math.max(0, cfg.avancar); k++) c.linha()
   c.raw(0x1d, 0x56, 0x42, 0) // corta o papel (se a impressora tiver guilhotina)
@@ -262,4 +256,91 @@ export async function imprimir(bytes: Uint8Array, cfg: ConfigImpressora) {
     } catch (e) { caracteristica = null; throw e }
     await new Promise((r) => setTimeout(r, 20))
   }
+}
+
+// ---------- Carga do dia (térmica) ----------
+export function cupomCarga(tipo: TipoRelatorioCarga, d: DadosCarga, cfg: ConfigImpressora): Uint8Array {
+  if (tipo === 'resumo') return cupomCarregamento(d, cfg)
+  const c = new Cupom(cfg.largura === 58 ? 32 : 48)
+  const t = totaisCarga(d)
+  c.centro().negrito().alto().linha(d.titulo.toUpperCase()).alto(false).linha(NOME_RELATORIO[tipo].toUpperCase()).negrito(false).centro(false)
+  c.linha('Impresso:' + dataHora(new Date().toISOString()))
+  c.separador()
+  if (tipo === 'vendas') {
+    for (const p of d.pedidos) {
+      const f = p.forma_pagamento_id ? d.formas.get(p.forma_pagamento_id)?.nome ?? '' : ''
+      c.par(rotuloCliente(d.clientes.get(p.cliente_id)), 'R$ ' + reais(p.total))
+      c.linha(`  ${f} #${p.numero ?? '-'}`)
+    }
+  } else {
+    for (const g of porCliente(d)) {
+      c.negrito(); c.quebrado(rotuloCliente(g.cliente)); c.negrito(false)
+      c.linha('  Pedido(s) ' + g.pedidos.map((p) => '#' + (p.numero ?? '-')).join(', '))
+      for (const p of g.pedidos) for (const i of p.itens) c.quebrado(`${qtdTxt(i.quantidade).padStart(4)} ${(i.unidade ?? '').toLowerCase().padEnd(3)} ${i.produto_codigo ?? ''} ${i.produto_nome ?? ''}`)
+      c.direita('Total R$ ' + reais(g.pedidos.reduce((s, p) => s + Number(p.total), 0)))
+      c.separador('.')
+    }
+  }
+  c.separador()
+  c.par('Vendas', String(t.vendas))
+  if (t.trocas) c.par('Trocas', String(t.trocas))
+  c.par('Clientes', String(t.clientes))
+  c.par('Itens', String(t.itens))
+  c.par('Volumes', qtdTxt(t.volumes))
+  c.negrito().par('Vlr. vendas', 'R$ ' + reais(t.valor)).negrito(false)
+  for (let k = 0; k < Math.max(0, cfg.avancar); k++) c.linha()
+  c.raw(0x1d, 0x56, 0x42, 0)
+  return c.bytes()
+}
+
+// Relatório de carregamento no modelo do sistema antigo (Vendas Mobile), com um
+// quadradinho [ ] em cada item para ir ticando a caneta ao carregar o caminhão.
+// Itens somados de todos os pedidos da carga (trocas inclusas), em ordem alfabética.
+function cupomCarregamento(d: DadosCarga, cfg: ConfigImpressora): Uint8Array {
+  const colunas = cfg.largura === 58 ? 32 : 48
+  const c = new Cupom(colunas)
+  const e = d.empresa
+  const itens = somarItens(d.pedidos).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const t = totaisCarga(d)
+
+  c.centro()
+  c.negrito().linha('RELATORIO DE CARREGAMENTO').negrito(false)
+  c.quebrado(e?.razao_social || 'Maranata Distribuidora')
+  if (d.vendedor) c.linha('Vend.:' + d.vendedor + '.')
+  if (e?.telefone) c.linha('Fone:' + foneFormatado(e.telefone))
+  if (e?.email) c.linha('Email:' + e.email)
+  c.linha('Data:' + new Date().toLocaleString('pt-BR').replace(',', ''))
+  c.linha(d.titulo)
+  c.centro(false)
+  c.separador()
+
+  // "[ ] QTD. UN. DESCRICAO" (sem código, pedido do Neto em 26/11); a descrição quebra alinhada na própria coluna
+  const larguraQtd = Math.max(4, ...itens.map((i) => qtdTxt(i.quantidade).length))
+  const recuo = 4 + larguraQtd + 1 + 3 + 1
+  c.linha('    ' + 'QTD.'.padStart(larguraQtd) + ' UN. DESCRICAO')
+  c.separador()
+  c.raw(0x1b, 0x33, 44) // um pouco mais de espaço entre linhas para ticar a caneta
+  for (const i of itens) {
+    const ini = '[ ] ' + qtdTxt(i.quantidade).padStart(larguraQtd) + ' ' + i.unidade.toLowerCase().slice(0, 3).padEnd(3) + ' '
+    const cabe = Math.max(8, colunas - recuo)
+    const palavras = i.nome.toUpperCase().split(/\s+/).filter(Boolean)
+    const linhas: string[] = []; let l = ''
+    for (const p of palavras) {
+      if (l && (l + ' ' + p).length > cabe) { linhas.push(l); l = p } else l = l ? l + ' ' + p : p
+      while (l.length > cabe) { linhas.push(l.slice(0, cabe)); l = l.slice(cabe) }
+    }
+    if (l) linhas.push(l)
+    linhas.forEach((txt, k) => c.linha((k === 0 ? ini : ' '.repeat(recuo)) + txt))
+  }
+  c.raw(0x1b, 0x32) // espaçamento normal
+  c.separador()
+  c.centro()
+  c.negrito().linha(`${itens.length} ${itens.length === 1 ? 'item' : 'itens'}  ${qtdTxt(t.volumes)} vols.`).negrito(false)
+  c.linha(`${t.pedidos} pedido(s)${t.trocas ? `, ${t.trocas} troca(s)` : ''} - ${t.clientes} cliente(s)`)
+  c.linha(); c.linha('Conferido por: ____________________')
+  c.linha(); c.linha('APP MARANATA PEDIDOS')
+  c.centro(false)
+  for (let k = 0; k < Math.max(0, cfg.avancar); k++) c.linha()
+  c.raw(0x1d, 0x56, 0x42, 0)
+  return c.bytes()
 }

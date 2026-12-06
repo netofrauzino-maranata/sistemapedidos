@@ -3,15 +3,7 @@ import { Aviso, Cabecalho, Campo, Icone } from '../components/ui'
 import { db } from '../lib/db'
 import { useCategorias, useEmpresa } from '../lib/hooks'
 import { abrirPdf, compartilharPdf, pdfCatalogo } from '../lib/pdf'
-
-async function paraDataUrl(url: string): Promise<string | null> {
-  try {
-    const r = await fetch(url)
-    if (!r.ok) return null
-    const b = await r.blob()
-    return await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result as string); f.readAsDataURL(b) })
-  } catch { return null }
-}
+import { fotoDoProduto, paraDataUrl } from '../lib/fotos'
 
 export default function Catalogo() {
   const categorias = useCategorias()
@@ -35,8 +27,8 @@ export default function Catalogo() {
       let mapa: Map<string, string> | undefined
       if (fotos) {
         mapa = new Map()
-        await Promise.all(produtos.filter((p) => p.foto_url).map(async (p) => {
-          const d = await paraDataUrl(p.foto_url!)
+        await Promise.all(produtos.filter((p) => fotoDoProduto(p)).map(async (p) => {
+          const d = await paraDataUrl(fotoDoProduto(p)!)
           if (d) mapa!.set(p.id, d)
         }))
         if (!mapa.size) mapa.set('__grade__', '') // mantém grade com espaço de foto
