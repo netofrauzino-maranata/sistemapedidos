@@ -69,7 +69,9 @@ Play Store (futuro): empacotar a PWA como TWA com Bubblewrap; precisa do arquivo
 - Aplicar mudança de banco: o aviso de aprovação de escrita do conector Supabase falha no celular. Prefira gerar o SQL e o dono cola no SQL Editor (consulta nova) pelo computador.
 - Feito em 22/11: fotos novas dos 91 produtos, 11 categorias com ordem (catálogo e PDF seguem), envio de pedidos ao VendasExternas funcionando (pedido 10 virou atendimento 14201).
 
-## Virada oficial (combinado, ainda não feita)
+## Virada oficial (em andamento desde 06/12/2026)
+Feito em 06/12: movimentos de teste apagados (backup no esquema `backup_virada_20261206`), numeração zerada, saldo de estoque e ajustes de clientes importados do sistema antigo. Falta: contas a receber na produção, PR para `main` e domínio.
+
 Até lá testam na prévia com dados reais em 2 celulares. No dia: apagar movimentos de teste (pedidos, entradas, cargas, pedidos do catálogo e seus movimentos de estoque), manter cadastros (produtos, fotos, categorias, clientes/fornecedores, tabelas, usuários), importar o saldo de estoque novo enviado pelo dono, zerar numeração de pedidos, PR do ramo para `main` (merge pelo dono, gasta créditos do Netlify) e trocar os links do catálogo para o endereço oficial. Fazer só com OK explícito, é irreversível.
 
 ## Pendências conhecidas
@@ -104,6 +106,9 @@ A API documentada cria/atualiza clientes e produtos. **POST /atendimentos existe
 - Cadastros: Edge Function `supabase/functions/vendasexternas` (ações `testar` e `sincronizar`). Antes de criar procura lá (REFERENCIA_INTEGRACAO, CPF/CNPJ, código de barras, nome). Se já existia, só vincula (origem `vinculado`) e não sobrescreve. O que criamos (`criado`) é atualizado. Vínculos em `ve_vinculos`, visão `vw_ve_codigos`.
 - Chaves (`application-key`/`application-secret`) ficam em `integracao_ve` (RLS sem política, só a função lê). Gestor salva por `salvar_chaves_ve`. Nunca no repositório.
 - Pedidos: tela `pages/IntegracaoVE.tsx` (Mais > Integrar com VendasExternas), aba Pedidos: botão Enviar (ação `enviar_pedidos`, grava `ve_pedidos` e `exportado_nfe_em`) ou espelho em texto. De/para de forma, condição e vendedor em `ve_mapa` (aba Conexão), tipo de atendimento em `integracao_ve.tipo_atendimento` (1 pré-venda, 5 pronta entrega).
+
+## Contas a receber
+`contas_receber` (títulos) + `recebimentos` (baixas), migração `20261206010000`; visão `vw_contas_receber` (saldo = valor - (pago + desconto - juros), situação aberto/vencido/pago/cancelado). Só gestor (RLS). Título nasce do pedido pelo trigger `tg_pedidos_titulos` (`_gerar_titulos_pedido`): status que baixa estoque, forma que conta como venda (Trocas não), uma parcela por prazo de `parcelas_dias`, número `pedido/parcela-total`. Sem baixa, acompanha o pedido (refaz/cancela); com baixa, não mexe mais. Baixa por `baixar_titulo` (parcial, desconto, juros), estorno por `estornar_recebimento`. Tela `pages/ContasReceber.tsx` (`/receber`, Mais > Contas a receber): abas em aberto/vencidos/recebidos, baixa em lote, título avulso, PDF; resumo no cadastro do cliente. Lê direto do servidor (precisa de internet). Os 59 títulos em aberto do sistema antigo entraram com `origem = 'importado'` (06/12/2026). Teste: `supabase/tests/contas_receber.sql` depois de `fluxo_estoque.sql`.
 
 ## Dados de clientes
 O repositório é público: nunca coloque aqui planilhas, scripts de importação ou qualquer dado de clientes.
