@@ -140,8 +140,9 @@ export async function montarCupom(d: DadosCupom, cfg: ConfigImpressora): Promise
   // ----- cabeçalho: logo pequena, vendedor, data e hora -----
   if (cfg.qr && cfg.qrTopo && cfg.qrTexto) c.qr(cfg.qrTexto)
   if (cfg.logo) { try { c.imagem(await logoMonocromatico(pontos, 0.4)) } catch { /* sem logo */ } }
-  const titulo = p.status === 'orcamento' ? 'ORCAMENTO' : troca ? 'TROCA' : 'PEDIDO'
-  c.centro().negrito().linha(`${titulo} ${p.numero ?? 'provisorio'}`).negrito(false).centro(false)
+  // pedido normal sai sem a linha "PEDIDO nº" (pedido do Neto); troca e orçamento mantêm o título
+  const titulo = p.status === 'orcamento' ? 'ORCAMENTO' : troca ? 'TROCA' : ''
+  if (titulo) c.centro().negrito().linha(titulo).negrito(false).centro(false)
   if (d.vendedor?.nome) c.linha('Vendedor: ' + d.vendedor.nome)
   c.linha('Data: ' + dataHora(p.data_pedido).replace(',', ''))
   c.separador()
