@@ -147,7 +147,8 @@ export function pdfPedido({ pedido: p, cliente: c, vendedor, empresa, condicao, 
     theme: 'plain',
     rowPageBreak: 'avoid',
     styles: { font: F, fontSize: 7.5, textColor: [0, 0, 0], cellPadding: { top: 1.5, bottom: 1, left: 1, right: 1 } },
-    headStyles: { fontStyle: 'normal', minCellHeight: 6, valign: 'middle' },
+    // cabeçalho da tabela na faixa azul da marca, com texto branco
+    headStyles: { fillColor: AZUL, textColor: [255, 255, 255], fontStyle: 'bold', minCellHeight: 6, valign: 'middle' },
     bodyStyles: { minCellHeight: alt, valign: 'top' },
     columnStyles: {
       0: { cellWidth: 18 }, 2: { cellWidth: 30, halign: 'center' }, 3: { cellWidth: 11, halign: 'center' },
@@ -157,7 +158,6 @@ export function pdfPedido({ pedido: p, cliente: c, vendedor, empresa, condicao, 
     margin: { left: mx, right: mx, top: 10, bottom: 16 },
     didParseCell: (d) => { if (d.section === 'head' && d.column.index >= 4) d.cell.styles.halign = 'right' },
     didDrawCell: (d) => {
-      if (d.section === 'head' && d.column.index === 0) tracejado(d.cell.y + d.cell.height)
       if (d.section !== 'body') return
       const it = p.itens[d.row.index]
       if (!it) return
@@ -214,8 +214,11 @@ export function pdfPedido({ pedido: p, cliente: c, vendedor, empresa, condicao, 
   doc.text('------------------------', 68, ya - 3.5, { align: 'center' }); doc.text('Ass. vendedor', 68, ya, { align: 'center' })
   doc.text('------------------------', 122, ya - 3.5, { align: 'center' }); doc.text('Ass. cliente', 122, ya, { align: 'center' })
   doc.text(troca ? 'Troca - não é venda' : 'Sem valor fiscal', mx, ya)
-  doc.setFillColor(200, 200, 200); doc.rect(dir - 48, ya - 4.2, 48, 6.5, 'F')
-  fonte(9, true); doc.text(`Total: ${brl(p.total)}`, dir - 1.5, ya, { align: 'right' })
+  // caixa do total em azul com texto branco
+  doc.setFillColor(...AZUL); doc.roundedRect(dir - 52, ya - 5, 52, 8, 1.5, 1.5, 'F')
+  doc.setTextColor(255, 255, 255)
+  fonte(10, true); doc.text(`TOTAL: ${brl(p.total)}`, dir - 2, ya + 0.3, { align: 'right' })
+  preto()
 
   rodape(doc, empresa?.rodape_pedido)
   return doc
