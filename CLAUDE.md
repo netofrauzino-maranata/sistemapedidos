@@ -70,7 +70,7 @@ Play Store (futuro): empacotar a PWA como TWA com Bubblewrap; precisa do arquivo
 - Feito em 22/11: fotos novas dos 91 produtos, 11 categorias com ordem (catálogo e PDF seguem), envio de pedidos ao VendasExternas funcionando (pedido 10 virou atendimento 14201).
 
 ## Virada oficial (em andamento desde 06/12/2026)
-Feito em 06/12: movimentos de teste apagados (backup no esquema `backup_virada_20261206`), numeração zerada, saldo de estoque e ajustes de clientes importados do sistema antigo. Falta: contas a receber na produção, PR para `main` e domínio.
+Feito em 06/12: movimentos de teste apagados (backup no esquema `backup_virada_20261206`), numeração zerada, saldo de estoque e ajustes de clientes importados do sistema antigo, contas a receber (59 títulos importados), PR #5 para `main`. Netlify: Production branch trocado para `main` (antes era o ramo antigo `claude/project-thread-2rlrdv`); domínio `pedidos.maranatadistribuidora.com.br` cadastrado (TXT + CNAME no Registro.br, modo avançado). Falta: HTTPS, Site URL no Supabase Auth, celulares no endereço novo.
 
 Até lá testam na prévia com dados reais em 2 celulares. No dia: apagar movimentos de teste (pedidos, entradas, cargas, pedidos do catálogo e seus movimentos de estoque), manter cadastros (produtos, fotos, categorias, clientes/fornecedores, tabelas, usuários), importar o saldo de estoque novo enviado pelo dono, zerar numeração de pedidos, PR do ramo para `main` (merge pelo dono, gasta créditos do Netlify) e trocar os links do catálogo para o endereço oficial. Fazer só com OK explícito, é irreversível.
 
