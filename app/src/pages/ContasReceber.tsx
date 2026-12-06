@@ -6,6 +6,7 @@ import { arred, brl, data, dataHora, hojeISO, normalizar } from '../lib/formato'
 import { ehCliente, nomeCliente, useClientesMapa, useEmpresa, useFormas } from '../lib/hooks'
 import { abrirPdf, compartilharPdf, pdfRelatorio, type LinhaRelatorio } from '../lib/pdf'
 import { supabase } from '../lib/supabase'
+import ResumoReceber from './ContasReceberResumo'
 
 // Contas a receber (só gestor). Os títulos nascem sozinhos dos pedidos de
 // venda (uma parcela por prazo da condição); trocas não geram. Aqui o gestor
@@ -25,7 +26,7 @@ interface Recebimento {
   forma_pagamento_id: string | null; observacao: string | null; estornado: boolean; criado_em: string
 }
 
-type Aba = 'aberto' | 'vencido' | 'pago'
+type Aba = 'resumo' | 'aberto' | 'vencido' | 'pago'
 
 function diasAtras(n: number) {
   const d = new Date(); d.setDate(d.getDate() - n)
@@ -46,6 +47,8 @@ export default function ContasReceber() {
   const [q, setQ] = useState('')
   const [clienteFiltro, setClienteFiltro] = useState<string | null>(params.get('cliente'))
   const [de, setDe] = useState(diasAtras(30))
+  const [vencDe, setVencDe] = useState('')
+  const [vencAte, setVencAte] = useState('')
   const [lista, setLista] = useState<Titulo[] | null>(null)
   const [erro, setErro] = useState('')
   const [aberto, setAberto] = useState<Titulo | null>(null)
@@ -56,6 +59,7 @@ export default function ContasReceber() {
   const recarregar = useCallback(() => setVersao((v) => v + 1), [])
 
   useEffect(() => {
+    if (aba === 'resumo') return
     let ativo = true
     setErro('')
     let consulta = supabase.from('vw_contas_receber').select('*').eq('ativo', true)
@@ -74,8 +78,9 @@ export default function ContasReceber() {
   const visiveis = useMemo(() => (lista ?? []).filter((x) =>
     (aba !== 'vencido' || x.situacao === 'vencido') &&
     (!clienteFiltro || x.cliente_id === clienteFiltro) &&
+    (aba === 'pago' || ((!vencDe || x.vencimento >= vencDe) && (!vencAte || x.vencimento <= vencAte))) &&
     (!t || normalizar(`${x.numero} ${x.cliente_codigo} ${x.cliente_nome} ${x.cliente_fantasia ?? ''} ${x.pedido_numero ?? ''}`).includes(t)),
-  ), [lista, aba, clienteFiltro, t])
+  ), [lista, aba, clienteFiltro, t, vencDe, vencAte])
 
   const totalAberto = (aba === 'pago' ? [] : lista ?? []).reduce((s, x) => s + Number(x.saldo), 0)
   const totalVencido = (lista ?? []).filter((x) => x.situacao === 'vencido').reduce((s, x) => s + Number(x.saldo), 0)
@@ -110,19 +115,27 @@ export default function ContasReceber() {
       <Cabecalho titulo="Contas a receber" voltar="/mais"
         acao={<button className="btn bg-destaque px-3 py-1.5 text-sm text-stone-900" onClick={() => setNovo(true)}><Icone nome="mais" className="h-4 w-4" /> Título</button>} />
       <main className="space-y-3 p-4">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-stone-100 p-1 text-sm font-semibold">
+          {([['resumo', 'Resumo'], ['aberto', 'Em aberto'], ['vencido', 'Vencidos'], ['pago', 'Recebidos']] as [Aba, string][]).map(([k, n]) => (
+            <button key={k} className={'rounded-lg py-2 ' + (aba === k ? 'bg-white text-marca-700 shadow-sm' : 'text-stone-500')} onClick={() => setAba(k)}>{n}</button>
+          ))}
+        </div>
+        {aba === 'resumo' && <ResumoReceber key={versao} onAbrirTitulo={setAberto} />}
+        {aba !== 'resumo' && <>
         {aba !== 'pago' && lista && (
           <div className="grid grid-cols-2 gap-2">
             <div className="cartao p-3"><p className="text-xs text-stone-500">Em aberto</p><p className="text-lg font-bold">{brl(totalAberto)}</p></div>
             <div className="cartao p-3"><p className="text-xs text-stone-500">Vencido</p><p className="text-lg font-bold text-red-700">{brl(totalVencido)}</p></div>
           </div>
         )}
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 text-sm font-semibold">
-          {([['aberto', 'Em aberto'], ['vencido', 'Vencidos'], ['pago', 'Recebidos']] as [Aba, string][]).map(([k, n]) => (
-            <button key={k} className={'rounded-lg py-2 ' + (aba === k ? 'bg-white text-marca-700 shadow-sm' : 'text-stone-500')} onClick={() => setAba(k)}>{n}</button>
-          ))}
-        </div>
         {aba === 'pago' && (
           <label className="block text-xs text-stone-500">Baixas desde<input type="date" className="campo" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} /></label>
+        )}
+        {aba !== 'pago' && (
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-xs text-stone-500">Vencimento de<input type="date" className="campo" value={vencDe} onChange={(e) => setVencDe(e.target.value)} /></label>
+            <label className="text-xs text-stone-500">até<input type="date" className="campo" value={vencAte} onChange={(e) => setVencAte(e.target.value)} /></label>
+          </div>
         )}
         <Busca valor={q} onChange={setQ} placeholder="Cliente, código, título ou pedido" />
         {clienteFiltro && (
@@ -171,7 +184,9 @@ export default function ContasReceber() {
           </div>
         )}
 
-        {selecionados.length > 0 && (
+        </>}
+
+        {aba !== 'resumo' && selecionados.length > 0 && (
           <div className="fixed inset-x-0 bottom-16 z-40 mx-auto max-w-lg px-4 pb-[env(safe-area-inset-bottom)]">
             <button className="btn-primario w-full shadow-lg" onClick={() => setBaixaLote(true)}>
               <Icone nome="ok" /> Baixar {selecionados.length} título(s) · {brl(selecionados.reduce((s, x) => s + Number(x.saldo), 0))}
