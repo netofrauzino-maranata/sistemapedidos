@@ -28,6 +28,7 @@ import Categorias from './pages/Categorias'
 import CatalogoCliente from './pages/CatalogoCliente'
 import PedidosCatalogo from './pages/PedidosCatalogo'
 import EntradasHistorico from './pages/EntradasHistorico'
+import ContasReceber from './pages/ContasReceber'
 
 function SoGestor({ children }: { children: ReactNode }) {
   const { gestor } = useAuth()
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="estoque/entradas" element={<SoGestor><EntradasHistorico /></SoGestor>} />
         <Route path="catalogo-pedidos" element={<PedidosCatalogo />} />
         <Route path="carga" element={<SoGestor><Carga /></SoGestor>} />
+        <Route path="receber" element={<SoGestor><ContasReceber /></SoGestor>} />
         <Route path="exportar-nfe" element={<SoGestor><ExportarNfe /></SoGestor>} />
         <Route path="integracao-ve" element={<SoGestor><IntegracaoVE /></SoGestor>} />
         <Route path="config/empresa" element={<SoGestor><Empresa /></SoGestor>} />

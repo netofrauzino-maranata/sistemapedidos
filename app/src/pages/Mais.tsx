@@ -10,6 +10,7 @@ export default function Mais() {
   const sync = useEstadoSync()
   const itens: [string, string, string, boolean][] = [
     ['/carga', 'Carga do dia', 'caminhao', true],
+    ['/receber', 'Contas a receber', 'dinheiro', true],
     ['/estoque', 'Estoque e validades', 'estoque', true],
     ['/estoque/entrada', 'Entrada de mercadoria', 'entrada', true],
     ['/estoque/entradas', 'Histórico de entradas', 'livro', true],

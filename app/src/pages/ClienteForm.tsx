@@ -118,6 +118,7 @@ export default function ClienteForm() {
             {forn && <p className="text-xs text-stone-500">Como fornecedor, aparece na Entrada de mercadoria e no relatório de fornecedores.{cli ? '' : ' Fica fora das vendas e do catálogo.'}</p>}
           </section>
         )}
+        {id && cli && gestor && <ResumoReceber clienteId={id} />}
         {id && cli && ultima && (
           <section className="cartao space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -308,6 +309,29 @@ function CatalogoOnline({ c, onToken }: { c: Cliente; onToken: (t: string) => vo
       )}
       {msg && <p className="break-all text-xs text-marca-700">{msg}</p>}
     </section>
+  )
+}
+
+// Quanto o cliente deve (só gestor, precisa de internet).
+function ResumoReceber({ clienteId }: { clienteId: string }) {
+  const [r, setR] = useState<{ aberto: number; vencido: number; n: number } | null>(null)
+  useEffect(() => {
+    void supabase.from('vw_contas_receber').select('saldo, situacao').eq('cliente_id', clienteId).eq('ativo', true).gt('saldo', 0)
+      .then(({ data: d }) => {
+        const l = (d ?? []) as { saldo: number; situacao: string }[]
+        setR({ aberto: l.reduce((s, x) => s + Number(x.saldo), 0), vencido: l.filter((x) => x.situacao === 'vencido').reduce((s, x) => s + Number(x.saldo), 0), n: l.length })
+      })
+  }, [clienteId])
+  if (!r || !r.n) return null
+  return (
+    <Link to={`/receber?cliente=${clienteId}`} className={'cartao flex items-center gap-3 ' + (r.vencido > 0 ? 'ring-red-200' : '')}>
+      <Icone nome="dinheiro" className={'h-6 w-6 ' + (r.vencido > 0 ? 'text-red-600' : 'text-marca-600')} />
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Contas a receber</p>
+        <p className="text-sm">{r.n} título(s) · {brl(r.aberto)} em aberto{r.vencido > 0 && <b className="text-red-700"> · {brl(r.vencido)} vencido</b>}</p>
+      </div>
+      <Icone nome="voltar" className="h-4 w-4 rotate-180 text-stone-400" />
+    </Link>
   )
 }
 
