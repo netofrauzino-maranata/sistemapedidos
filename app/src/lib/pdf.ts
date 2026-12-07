@@ -287,6 +287,12 @@ export function pdfCatalogo({ produtos, categorias, empresa, mostrarPreco, titul
       doc.text(nome, x + 2, ty)
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(110, 110, 110)
       doc.text(`Cód. ${p.codigo} · ${p.unidade}${p.qtd_embalagem > 1 ? ` c/ ${num(p.qtd_embalagem)}` : ''}${p.marca ? ' · ' + p.marca : ''}`, x + 2, ty + nome.length * 3.6 + 1, { maxWidth: cw - 4 })
+      if (p.descricao && fotos?.size) {
+        // descrição curta (até 2 linhas) entre o código e o preço
+        doc.setFontSize(6.5)
+        const desc = doc.splitTextToSize(p.descricao.replace(/\s+/g, ' ').trim(), cw - 4).slice(0, 2)
+        doc.text(desc, x + 2, ty + nome.length * 3.6 + 4.6)
+      }
       doc.setTextColor(40, 40, 40)
       if (mostrarPreco) {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...AZUL)

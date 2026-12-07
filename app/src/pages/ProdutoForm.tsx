@@ -40,13 +40,16 @@ export default function ProdutoForm() {
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'ok'; texto: string } | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [novaCat, setNovaCat] = useState('')
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
 
   useEffect(() => {
     if (id) void db.produtos.get(id).then((x) => (x ? setP(x) : nav('/produtos', { replace: true })))
     else void db.produtos.toArray().then((todos) => {
       // sugere o próximo código numérico
       const maior = todos.map((x) => Number(x.codigo)).filter((n) => Number.isFinite(n)).reduce((a, b) => Math.max(a, b), 0)
-      setP({ ...vazio(), codigo: String(maior + 1).padStart(4, '0') })
+      // mesmo número de dígitos dos códigos atuais (ex.: 091 -> 092)
+      const digitos = todos.map((x) => x.codigo).filter((c) => /^\d+$/.test(c)).reduce((a, c) => Math.max(a, c.length), 3)
+      setP({ ...vazio(), codigo: String(maior + 1).padStart(digitos, '0') })
     })
   }, [id, nav])
 
@@ -67,14 +70,17 @@ export default function ProdutoForm() {
 
   async function enviarFoto(arq?: File) {
     if (!arq) return
-    setMsg(null)
+    if (!online) return setMsg({ tipo: 'erro', texto: 'Sem internet. Para trocar a foto precisa de conexão.' })
+    setMsg(null); setEnviandoFoto(true)
     try {
       const blob = await reduzirImagem(arq)
       const caminho = `${p!.id}/${Date.now()}.jpg`
       const { error } = await supabase.storage.from('produtos').upload(caminho, blob, { contentType: 'image/jpeg', upsert: true })
       if (error) throw error
       set({ foto_url: supabase.storage.from('produtos').getPublicUrl(caminho).data.publicUrl })
+      setMsg({ tipo: 'ok', texto: 'Foto carregada. Toque em "Salvar produto" para gravar.' })
     } catch (e) { setMsg({ tipo: 'erro', texto: 'Falha ao enviar foto: ' + (e as Error).message }) }
+    finally { setEnviandoFoto(false) }
   }
 
   async function criarCategoria() {
@@ -109,11 +115,18 @@ export default function ProdutoForm() {
         {gestor && !online && <Aviso tipo="alerta">Sem internet. Cadastro de produto precisa de conexão.</Aviso>}
 
         <section className="cartao flex gap-3">
-          <label className={'relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-marca-50 ' + (gestor ? 'cursor-pointer' : '')}>
-            {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt="" className="h-full w-full object-cover" /> : <Icone nome="produto" className="h-8 w-8 text-marca-200" />}
-            {gestor && <input type="file" accept="image/*" className="hidden" onChange={(e) => void enviarFoto(e.target.files?.[0])} />}
-            {gestor && <span className="absolute bottom-0 inset-x-0 bg-black/40 text-center text-[10px] text-white">Foto</span>}
-          </label>
+          <div className="flex shrink-0 flex-col items-center gap-1.5">
+            <label className={'relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl bg-marca-50 ' + (gestor ? 'cursor-pointer' : '')}>
+              {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt="" className="h-full w-full object-contain" /> : <Icone nome="produto" className="h-8 w-8 text-marca-200" />}
+              {gestor && <input type="file" accept="image/*" className="hidden" disabled={enviandoFoto} onChange={(e) => { void enviarFoto(e.target.files?.[0]); e.target.value = '' }} />}
+              {gestor && <span className="absolute inset-x-0 bottom-0 bg-black/50 py-0.5 text-center text-[11px] font-semibold text-white">{enviandoFoto ? 'Enviando...' : fotoDoProduto(p) ? 'Trocar foto' : 'Pôr foto'}</span>}
+            </label>
+            {gestor && p.foto_url && (
+              <button type="button" className="text-[11px] font-semibold text-red-600" onClick={() => { set({ foto_url: null }); setMsg({ tipo: 'ok', texto: 'Foto enviada removida. Toque em "Salvar produto" para gravar.' }) }}>
+                {fotoDoProduto({ ...p, foto_url: null }) ? 'Voltar à foto padrão' : 'Tirar foto'}
+              </button>
+            )}
+          </div>
           <div className="flex-1 space-y-2">
             <Campo rotulo="Nome *"><input className="campo" required {...txt('nome')} /></Campo>
             {id && <p className="text-sm">Estoque: <b>{num(saldo?.saldo ?? 0)} {p.unidade}</b></p>}
@@ -141,7 +154,7 @@ export default function ProdutoForm() {
             </select>
           </Campo>
           <Campo rotulo="Qtd. por embalagem"><input className="campo" {...numero('qtd_embalagem')} /></Campo>
-          <Campo rotulo="Descrição" className="col-span-2"><textarea className="campo" rows={2} {...txt('descricao')} /></Campo>
+          <Campo rotulo="Descrição" dica="Aparece no catálogo online e no PDF" className="col-span-2"><textarea className="campo" rows={2} {...txt('descricao')} /></Campo>
         </section>
 
         <section className="cartao grid grid-cols-2 gap-3">
@@ -196,7 +209,7 @@ export default function ProdutoForm() {
         )}
 
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
-        {gestor && <button className="btn-primario w-full" disabled={salvando || !online}><Icone nome="ok" /> {salvando ? 'Salvando...' : 'Salvar produto'}</button>}
+        {gestor && <button className="btn-primario w-full" disabled={salvando || enviandoFoto || !online}><Icone nome="ok" /> {salvando ? 'Salvando...' : 'Salvar produto'}</button>}
         {!gestor && <p className="text-center text-sm text-stone-500">Preço: <b>{brl(p.preco_venda)}</b></p>}
       </form>
     </>
