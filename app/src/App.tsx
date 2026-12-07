@@ -29,6 +29,7 @@ import CatalogoCliente from './pages/CatalogoCliente'
 import PedidosCatalogo from './pages/PedidosCatalogo'
 import EntradasHistorico from './pages/EntradasHistorico'
 import ContasReceber from './pages/ContasReceber'
+import Motorista from './pages/Motorista'
 
 function SoGestor({ children }: { children: ReactNode }) {
   const { gestor } = useAuth()
@@ -54,6 +55,8 @@ export default function App() {
   if (carregando) return <div className="flex h-full items-center justify-center text-marca-700">Carregando...</div>
   if (!session) return <Login />
   if (perfil && !perfil.ativo) return <AguardandoLiberacao />
+  // motorista: só a rota de entrega, mais nada
+  if (perfil?.papel === 'motorista') return <Motorista />
 
   return (
     <Routes>

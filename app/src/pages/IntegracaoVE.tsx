@@ -131,7 +131,7 @@ type Mapa = { tipo: 'forma' | 'condicao' | 'vendedor'; registro_id: string; ve_c
 function Correspondencias({ status, online, onSalvo, setMsg }: { status: Status; online: boolean; onSalvo: () => Promise<void>; setMsg: SetMsg }) {
   const formas = useFormas().filter((f) => !/troca/i.test(f.nome))
   const condicoes = useCondicoes()
-  const perfis = useLiveQuery(() => db.perfis.filter((x) => x.ativo).toArray(), []) ?? []
+  const perfis = useLiveQuery(() => db.perfis.filter((x) => x.ativo && x.papel !== 'motorista').toArray(), []) ?? []
   const [op, setOp] = useState<{ meios: Opcao[]; condicoes: Opcao[]; vendedores: Opcao[] } | null>(null)
   const [mapa, setMapa] = useState<Record<string, number | ''>>({})
   const [tipo, setTipo] = useState<number>(status.tipo_atendimento ?? 1)

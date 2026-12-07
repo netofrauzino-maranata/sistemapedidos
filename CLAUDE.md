@@ -19,7 +19,7 @@ app/                 PWA (React + Vite + TypeScript + Tailwind 4)
   src/lib/db.ts      banco local do celular (Dexie/IndexedDB): as telas leem daqui
   src/lib/sync.ts    sincronização: envia pendentes, baixa o que mudou (atualizado_em)
   src/lib/pdf.ts     PDF do pedido e do catálogo (jsPDF)
-  src/lib/auth.tsx   sessão, perfil (gestor/vendedor)
+  src/lib/auth.tsx   sessão, perfil (gestor/vendedor/motorista)
   src/pages/         uma tela por arquivo
 supabase/migrations/ SQL do banco, em ordem. Toda mudança de banco vira um arquivo novo aqui
 supabase/tests/      teste do fluxo de estoque e permissões (rodar num Postgres local)
@@ -121,3 +121,7 @@ Fluxos inspirados no app que o Neto usava, mas visual próprio da Maranata.
 
 ## Localização do cliente (entrega)
 `clientes.latitude/longitude` + `localizacao_em/por/precisao` (migração `20261125040000`). No cadastro, seção "Localização para entrega" (`ClienteForm.tsx`): botão pega o GPS (`pegarPosicao` em `lib/mapa.ts`, funciona offline) e grava na hora no Dexie com `_loc_pendente`; o sync envia por `salvar_localizacao_cliente` (security definer: qualquer usuário ativo que enxerga o cliente salva só a localização). Links Google Maps/Waze no cadastro, no pedido e na Carga (aba Por cliente, com "Rota no Google Maps" de até 10 paradas por link); o texto da carga por cliente leva o link do Maps.
+
+## Motorista (rota de entrega)
+Perfil `motorista` (migração `20261207000000_motorista_rotas.sql`, teste `supabase/tests/motorista_rotas.sql` depois de `fluxo_estoque.sql`). `eh_usuario_ativo()` agora exclui motorista, então ele não lê nada do app de vendas (produtos, preços, estoque, pedidos, clientes). O gestor monta a rota na Carga, aba Por cliente, "Enviar rota para o motorista" (ordem com setas; `salvar_rota`, uma rota por dia de carga e motorista; reenviar mantém as entregas marcadas; `cancelar_rota`). Tabelas `rotas` e `rota_paradas` (só gestor lê direto). O motorista abre o app e cai direto em `pages/Motorista.tsx` (App.tsx), que lê `minhas_rotas()` (rotas dos últimos 7 dias: cliente, endereço, GPS, itens e quantidades, sem preço) e marca por `marcar_entrega`; tudo guardado em localStorage (`lib/rota.ts`) para funcionar sem internet. Motorista não sincroniza o Dexie (auth.tsx). Ele também salva a localização de cliente da rota dele (`salvar_localizacao_cliente`). Marcar entrega NÃO muda o status do pedido.
+Login sem e-mail: no Login, quem digita só o usuário (sem @) entra com `<usuario>@maranatadistribuidora.com.br` (endereço que só serve de login; o gestor cria o usuário no Supabase em Authentication > Add user com Auto Confirm e muda o perfil para Motorista em Mais > Usuários). Troca de senha dentro do app (Mais e tela do motorista, `components/TrocarSenha.tsx`). Dados pessoais do motorista (CNH etc.) nunca no repositório.
