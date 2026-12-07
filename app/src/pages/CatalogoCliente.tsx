@@ -8,7 +8,7 @@ import { fotoDoProduto } from '../lib/fotos'
 // O link é único de cada cliente: já mostra o preço da tabela dele.
 // O cliente escolhe as quantidades e envia; chega para a Maranata aprovar.
 
-interface ProdutoCat { id: string; codigo: string; nome: string; unidade: string; qtd_embalagem: number; marca: string | null; foto_url: string | null; categoria: string | null; preco: number }
+interface ProdutoCat { id: string; codigo: string; nome: string; unidade: string; qtd_embalagem: number; marca: string | null; descricao?: string | null; foto_url: string | null; categoria: string | null; preco: number }
 interface DadosCat { cliente: string | null; empresa: { nome: string; telefone: string | null; whatsapp: string | null } | null; produtos: ProdutoCat[] }
 
 const OUTROS = 'Outros'
@@ -142,6 +142,7 @@ export default function CatalogoCliente() {
                     <div className="flex flex-1 flex-col gap-1 p-2.5">
                       <p className="line-clamp-2 text-sm font-semibold leading-tight">{p.nome}</p>
                       <p className="text-[11px] text-stone-500">Cód. {p.codigo} · {p.unidade}{p.qtd_embalagem > 1 ? ` c/ ${num(p.qtd_embalagem)}` : ''}</p>
+                      {p.descricao && <p className="line-clamp-3 text-[11px] leading-snug text-stone-600">{p.descricao}</p>}
                       <p className="mt-auto text-lg font-extrabold text-marca-700">{brl(p.preco)}</p>
                       {qtd === 0 ? (
                         <button className="btn-primario w-full py-2" onClick={() => definir(p.id, 1)}>Adicionar</button>
