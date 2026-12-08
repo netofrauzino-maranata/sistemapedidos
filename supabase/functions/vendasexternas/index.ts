@@ -247,7 +247,6 @@ async function testar(ch: Chaves) {
         if (u) unidade = Number(u)
       } catch { /* sem atendimentos */ }
     }
-    await diagnostico(ch).catch(() => null)
     const msg = unidade ? 'Conectado.' : 'Conectado. Unidade de negócio não encontrada: produtos novos irão sem preço.'
     await admin.from('integracao_ve').update({ testado_em: new Date().toISOString(), teste_ok: true, teste_msg: msg, unidade_negocio: unidade }).eq('id', 1)
     return { ok: true, mensagem: msg, unidade }
@@ -256,22 +255,6 @@ async function testar(ch: Chaves) {
     await admin.from('integracao_ve').update({ testado_em: new Date().toISOString(), teste_ok: false, teste_msg: msg }).eq('id', 1)
     return { ok: false, mensagem: msg }
   }
-}
-
-// Diagnóstico (temporário): guarda em ve_diagnostico como os atendimentos
-// recentes estão lá, para comparar os que mandamos com os lançados no app deles.
-async function diagnostico(ch: Chaves) {
-  const { data: ult } = await admin.from('ve_pedidos').select('ve_codigo').not('ve_codigo', 'is', null)
-    .order('enviado_em', { ascending: false }).limit(1)
-  const base = Number(ult?.[0]?.ve_codigo) || 0
-  const tentar = async (c: string) => { try { return await ve(ch, 'GET', c) } catch (e) { return { erro: String(e) } } }
-  const detalhes: Record<string, unknown> = {}
-  if (base) for (let c = base - 6; c <= base + 2; c++) detalhes[c] = await tentar(`/atendimentos/${c}`)
-  const lista = await tentar('/atendimentos?' + new URLSearchParams({ numero_registros: '5', registro_inicial: '0' }))
-  const listaFiltro = await tentar('/atendimentos?' + new URLSearchParams({ filtros: `CODIGO:MAIOR:${base - 10}`, numero_registros: '15', registro_inicial: '0' }))
-  const vendedores = await tentar('/vendedores?' + new URLSearchParams({ numero_registros: '50', registro_inicial: '0' }))
-  const tipos = await tentar('/tipos_atendimento?' + new URLSearchParams({ numero_registros: '50', registro_inicial: '0' }))
-  await admin.from('ve_diagnostico').insert({ dados: { base, detalhes, lista, listaFiltro, vendedores, tipos } })
 }
 
 async function opcoes(ch: Chaves) {
