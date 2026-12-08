@@ -1,7 +1,10 @@
 import { supabase } from './supabase'
 
 // Ponte com a Edge Function do VendasExternas (emissor fiscal). Só o gestor usa.
-export const FUNCAO_VE = 'vendasexternas'
+// A prévia do Netlify (endereço com "--") usa a função de teste, para mudanças
+// na integração não afetarem a produção antes do OK.
+const ehPrevia = typeof location !== 'undefined' && location.hostname.includes('--')
+export const FUNCAO_VE = ehPrevia ? 'vendasexternas-previa' : 'vendasexternas'
 export const SITE_VE = 'https://vendasexternas.com.br/'
 
 export async function chamarVe(corpo: Record<string, unknown>) {
