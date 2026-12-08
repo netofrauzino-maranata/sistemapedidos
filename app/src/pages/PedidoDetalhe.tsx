@@ -14,6 +14,7 @@ import { fotoDoProduto, paraDataUrl } from '../lib/fotos'
 import { imprimir, lerConfig, montarCupom } from '../lib/impressora'
 import { supabase } from '../lib/supabase'
 import { sincronizar } from '../lib/sync'
+import { chamarVe, SITE_VE, type EnvioVe } from '../lib/ve'
 import { STATUS_COR, STATUS_LABEL, type Pedido, type StatusPedido } from '../lib/tipos'
 
 export default function PedidoDetalhe() {
@@ -23,6 +24,17 @@ export default function PedidoDetalhe() {
   const online = useOnline()
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'ok'; texto: string } | null>(null)
   const [mudando, setMudando] = useState(false)
+  const [envioVe, setEnvioVe] = useState<EnvioVe | null>(null)
+  const [emitindo, setEmitindo] = useState(false)
+
+  // situação do envio ao VendasExternas (só o gestor lê)
+  useEffect(() => {
+    if (!gestor || !online || !id) return
+    let vivo = true
+    void supabase.from('ve_pedidos').select('*').eq('pedido_id', id).maybeSingle()
+      .then(({ data: d }) => { if (vivo) setEnvioVe((d as EnvioVe | null) ?? null) })
+    return () => { vivo = false }
+  }, [gestor, online, id])
 
   const dados = useLiveQuery(async () => {
     const pedido = await db.pedidos.get(id!)
@@ -75,6 +87,25 @@ export default function PedidoDetalhe() {
     } catch (e) {
       setMsg({ tipo: 'erro', texto: (e as Error).message })
     } finally { setMudando(false) }
+  }
+
+  async function emitirNf() {
+    if (!confirm('Enviar este pedido para o VendasExternas? Ele chega lá em aberto: confira condição, observação e dados fiscais e emita a nota por lá.')) return
+    setMsg(null); setEmitindo(true)
+    try {
+      const r = await chamarVe({ acao: 'enviar_pedidos', ids: [p.id], auto_cadastrar: true }) as
+        { enviados: { ve_codigo: number }[]; ja_enviados: number; erros: { erro: string }[] }
+      if (r.erros.length) throw new Error(r.erros[0].erro)
+      if (r.enviados.length) setMsg({ tipo: 'ok', texto: `Enviado ao VendasExternas${r.enviados[0].ve_codigo ? ' (atendimento ' + r.enviados[0].ve_codigo + ')' : ''}. Abra o VendasExternas para conferir e emitir a nota.` })
+      else if (r.ja_enviados) setMsg({ tipo: 'ok', texto: 'Este pedido já estava no VendasExternas.' })
+    } catch (e) {
+      setMsg({ tipo: 'erro', texto: 'Não foi para o VendasExternas: ' + (e as Error).message })
+    } finally {
+      setEmitindo(false)
+      const { data: d } = await supabase.from('ve_pedidos').select('*').eq('pedido_id', p.id).maybeSingle()
+      setEnvioVe((d as EnvioVe | null) ?? null)
+      void sincronizar()
+    }
   }
 
   async function imprimirCupom() {
@@ -164,6 +195,35 @@ export default function PedidoDetalhe() {
           <button className="btn-secundario" onClick={() => void duplicar()}><Icone nome="mais" /> Duplicar venda</button>
           <button className="btn-secundario col-span-2" onClick={() => void imprimirCupom()}><Icone nome="impressora" /> Imprimir na térmica</button>
         </div>
+
+        {gestor && (() => {
+          const troca = /troca/i.test(dados.forma?.nome ?? '')
+          const bloqueio = p.status === 'orcamento' ? 'Orçamento não vai para nota. Marque como pendente primeiro.'
+            : p.status === 'cancelado' ? 'Pedido cancelado não vai para nota.'
+            : troca ? 'Troca não vai para nota.'
+            : p._sync !== 'ok' ? 'O pedido ainda não chegou ao servidor. Aguarde sincronizar.'
+            : !online ? 'Emitir NF precisa de internet.' : null
+          return (
+            <div className="cartao space-y-2">
+              <h2 className="font-bold">Nota fiscal</h2>
+              {envioVe?.ve_codigo ? (
+                <>
+                  <p className="text-sm">Enviado ao VendasExternas{envioVe.enviado_em ? ' em ' + dataHora(envioVe.enviado_em) : ''} · atendimento <b>{envioVe.ve_codigo}</b>. Confira e emita a nota por lá.</p>
+                  <a className="btn-secundario w-full" href={SITE_VE} target="_blank" rel="noreferrer"><Icone nome="pdf" /> Abrir VendasExternas</a>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-stone-500">Manda este pedido para o VendasExternas em aberto. Lá você ajusta condição, observação ou dados fiscais e emite a NF.</p>
+                  {bloqueio && <p className="text-xs text-stone-500">{bloqueio}</p>}
+                  {envioVe?.erro && <Aviso tipo="erro">Última tentativa: {envioVe.erro}</Aviso>}
+                  <button className="btn-primario w-full" disabled={!!bloqueio || emitindo} onClick={() => void emitirNf()}>
+                    <Icone nome="pdf" /> {emitindo ? 'Enviando...' : envioVe?.erro ? 'Tentar de novo' : 'Emitir NF'}
+                  </button>
+                </>
+              )}
+            </div>
+          )
+        })()}
 
         {(proximos.length > 0 || (podeEditar && p.status !== 'cancelado')) && (
           <div className="cartao space-y-2">
