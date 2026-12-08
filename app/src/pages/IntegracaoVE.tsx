@@ -7,11 +7,12 @@ import { brl, data, dataHora, docFormatado, hojeISO, normalizar, num } from '../
 import { ehCliente, useCondicoes, useFormas } from '../lib/hooks'
 import { supabase } from '../lib/supabase'
 import { sincronizar as sincronizarApp } from '../lib/sync'
+import { chamarVe } from '../lib/ve'
 
 // Integração com o VendasExternas (emissor fiscal do Neto).
-// A API deles cadastra clientes e produtos, mas não cria pedido.
-// Então: cadastros vão automáticos, pedidos vão como espelho (texto pronto
-// com os códigos de lá) para o operador lançar rápido.
+// Cadastros vão pela API documentada; pedidos vão por POST /atendimentos
+// (não documentado), em lote aqui ou um a um pelo botão Emitir NF do pedido.
+// O espelho em texto continua como plano B.
 
 type Status = { configurada: boolean; final_chave: string; unidade_negocio: number | null; tipo_atendimento?: number; testado_em: string | null; teste_ok: boolean | null; teste_msg: string | null }
 type Vinculo = { entidade: 'cliente' | 'produto'; registro_id: string; ve_codigo: number | null; origem: string | null; enviado_em: string | null; erro: string | null }
@@ -24,21 +25,7 @@ type Linha = Record<string, string | number | null> & {
   exportado_nfe_em: string | null; status: string; item: number
 }
 
-// Nome da Edge Function no Supabase
-const FUNCAO_VE = 'vendasexternas'
-
-async function chamar(corpo: Record<string, unknown>) {
-  const { data: d, error } = await supabase.functions.invoke(FUNCAO_VE, { body: corpo })
-  if (error) {
-    // tenta ler a mensagem que a função devolveu
-    const ctx = (error as { context?: Response }).context
-    let msg = error.message
-    try { const j = await ctx?.json(); if (j?.erro) msg = j.erro } catch { /* ignora */ }
-    throw new Error(msg)
-  }
-  if (d?.erro) throw new Error(d.erro)
-  return d
-}
+const chamar = chamarVe
 
 export default function IntegracaoVE() {
   const online = useOnline()

@@ -3,14 +3,17 @@
 // Autentica com os cabeçalhos application-key e application-secret, que o
 // gestor salva pelo app (tabela integracao_ve, que só esta função lê).
 //
-// A API deles cria/atualiza clientes e produtos. NÃO cria pedido (atendimento),
-// por isso os pedidos vão como "espelho" (texto) montado no app.
+// A API documentada cria/atualiza clientes e produtos. Pedidos vão por
+// POST /atendimentos (existe, mas não é documentado): chegam lá em aberto e a
+// nota é emitida no painel deles.
 //
 // Ações (POST JSON):
 //   { acao: 'testar' }
 //   { acao: 'sincronizar', entidade: 'cliente' | 'produto', ids: uuid[] }  (até 25 por chamada)
 //   { acao: 'opcoes' }  meios de pagamento, condições e vendedores de lá (para o de/para)
-//   { acao: 'enviar_pedidos', ids: uuid[] }  cria os pedidos lá (POST /atendimentos, não documentado)
+//   { acao: 'enviar_pedidos', ids: uuid[], auto_cadastrar?: boolean }  cria os pedidos lá
+//      (auto_cadastrar: antes envia o cliente e os produtos que ainda não estão ligados;
+//       é o que o botão Emitir NF do pedido usa)
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1'
 
 const API = 'https://api.alkord.com.br'
@@ -265,7 +268,15 @@ async function opcoes(ch: Chaves) {
 
 const n2 = (v: unknown) => Number(v ?? 0).toFixed(2)
 
-async function enviarPedidos(ch: Chaves, ids: string[]) {
+// Erro 130 da Alkord = item sem estoque lá (a API não aceita venda sem estoque)
+function explicarErro(msg: string) {
+  if (/\b130\b/.test(msg) || /estoque|dispon[ií]vel/i.test(msg)) {
+    return msg + ' · O VendasExternas recusou por falta de estoque lá. Dê entrada/ajuste o estoque no VendasExternas ou lance esse pedido pelo espelho.'
+  }
+  return msg
+}
+
+async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
   const resultado = { enviados: [] as { id: string; numero: number; ve_codigo: number }[], ja_enviados: 0, erros: [] as { id: string; numero: number; erro: string }[] }
   const { data: peds, error } = await admin.from('pedidos')
     .select('*, pedido_itens(*), formas_pagamento(nome)').in('id', ids)
@@ -276,7 +287,17 @@ async function enviarPedidos(ch: Chaves, ids: string[]) {
   const m = (tipo: string, id: string | null) => (mapa ?? []).find((x: any) => x.tipo === tipo && x.registro_id === id)?.ve_codigo ?? null
   const prodIds = [...new Set((peds ?? []).flatMap((p: any) => p.pedido_itens.map((i: any) => i.produto_id)))]
   const cliIds = [...new Set((peds ?? []).map((p: any) => p.cliente_id))]
-  const { data: vincs } = await admin.from('ve_vinculos').select('*').in('registro_id', [...prodIds, ...cliIds])
+  let { data: vincs } = await admin.from('ve_vinculos').select('*').in('registro_id', [...prodIds, ...cliIds])
+  if (autoCadastrar) {
+    const ligado = (ent: string, id: string) => (vincs ?? []).some((v: any) => v.entidade === ent && v.registro_id === id && v.ve_codigo)
+    const cliFaltam = cliIds.filter((id) => !ligado('cliente', id))
+    const prodFaltam = prodIds.filter((id) => !ligado('produto', id))
+    if (cliFaltam.length) await sincronizar(ch, 'cliente', cliFaltam as string[])
+    if (prodFaltam.length) await sincronizar(ch, 'produto', prodFaltam as string[])
+    if (cliFaltam.length || prodFaltam.length) {
+      vincs = (await admin.from('ve_vinculos').select('*').in('registro_id', [...prodIds, ...cliIds])).data
+    }
+  }
   const cod = (ent: string, id: string) => (vincs ?? []).find((v: any) => v.entidade === ent && v.registro_id === id)?.ve_codigo ?? null
   const { data: prods } = await admin.from('produtos').select('id, codigo, nome').in('id', prodIds)
   const nomeProd = (id: string) => (prods ?? []).find((p: any) => p.id === id)?.nome ?? id
@@ -287,7 +308,10 @@ async function enviarPedidos(ch: Chaves, ids: string[]) {
       if (['orcamento', 'cancelado'].includes(p.status)) throw new Error(`Pedido ${p.status} não vai para nota`)
       if (/troca/i.test(p.formas_pagamento?.nome ?? '')) throw new Error('Troca não vai para nota')
       const cliente = cod('cliente', p.cliente_id)
-      if (!cliente) throw new Error('Cliente ainda não ligado ao VendasExternas (envie os cadastros)')
+      if (!cliente) {
+        const ve = (vincs ?? []).find((v: any) => v.entidade === 'cliente' && v.registro_id === p.cliente_id)
+        throw new Error('Cliente não ligado ao VendasExternas' + (ve?.erro ? ': ' + ve.erro : ' (envie os cadastros)'))
+      }
       const faltando = p.pedido_itens.filter((i: any) => !cod('produto', i.produto_id)).map((i: any) => nomeProd(i.produto_id))
       if (faltando.length) throw new Error('Produto não ligado ao VendasExternas: ' + faltando.join(', '))
       const meio = m('forma', p.forma_pagamento_id)
@@ -324,7 +348,7 @@ async function enviarPedidos(ch: Chaves, ids: string[]) {
       await admin.from('pedidos').update({ exportado_nfe_em: new Date().toISOString() }).eq('id', p.id)
       resultado.enviados.push({ id: p.id, numero: p.numero, ve_codigo: codigo ?? 0 })
     } catch (e) {
-      const erro = e instanceof Error ? e.message : String(e)
+      const erro = explicarErro(e instanceof Error ? e.message : String(e))
       await admin.from('ve_pedidos').upsert({ pedido_id: p.id, ve_codigo: null, enviado_em: null, erro })
       resultado.erros.push({ id: p.id, numero: p.numero, erro })
     }
@@ -355,7 +379,7 @@ Deno.serve(async (req) => {
     if (corpo.acao === 'enviar_pedidos') {
       const ids: string[] = Array.isArray(corpo.ids) ? corpo.ids.slice(0, 20) : []
       if (!ids.length) return resposta({ erro: 'Nenhum pedido selecionado' }, 400)
-      return resposta(await enviarPedidos(ch, ids))
+      return resposta(await enviarPedidos(ch, ids, corpo.auto_cadastrar === true))
     }
     if (corpo.acao === 'sincronizar') {
       const entidade = corpo.entidade
