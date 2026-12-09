@@ -18,8 +18,10 @@ export default function Mais() {
     ['/catalogo', 'Catálogo em PDF', 'livro', false],
     ['/config/impressora', 'Impressora Bluetooth', 'impressora', false],
     ['/relatorios', 'Relatórios', 'grafico', false],
-    ['/integracao-ve', 'Integrar com VendasExternas (fiscal)', 'sync', true],
-    ['/exportar-nfe', 'Exportar vendas para NF-e', 'exportar', true],
+    // A nota sai pelo botão Emitir NF dentro do pedido. Aqui ficam a configuração
+    // e o envio em lote. O antigo "Exportar vendas para NF-e" (arquivo CSV/JSON)
+    // saiu do menu; a tela continua em /exportar-nfe se precisar.
+    ['/integracao-ve', 'VendasExternas: configuração e envio em lote', 'sync', true],
     ['/config/categorias', 'Categorias de produtos', 'caixa', true],
     ['/config/tabelas', 'Tabelas de preço', 'preco', true],
     ['/config/empresa', 'Dados da empresa', 'empresa', true],

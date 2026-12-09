@@ -14,7 +14,8 @@ import {
 } from '../lib/carga'
 import { STATUS_COR, STATUS_LABEL, type FormaPagamento } from '../lib/tipos'
 
-// Carga do dia (só gestor): pega os pedidos aprovados do dia, o gestor
+// Carga (só gestor): pega os pedidos aprovados do período (início e final;
+// por padrão só hoje), o gestor
 // desmarca o que não vai no caminhão e tira a lista de itens, o detalhado
 // por cliente e o resumo das vendas, em PDF, na térmica ou em texto.
 
@@ -45,7 +46,11 @@ function somarDias(dia: string, n: number) {
 }
 
 export default function Carga() {
-  const [dia, setDia] = useState(hojeISO())
+  // Período da carga. A "chave" guarda no celular o que saiu da carga e o que foi
+  // ticado: um dia só usa a própria data (igual antes), período usa início_final.
+  const [ini, setIni] = useState(hojeISO())
+  const [fim, setFim] = useState(hojeISO())
+  const dia = ini === fim ? ini : `${ini}_${fim}`
   const [aba, setAba] = useState<TipoRelatorioCarga>('vendas')
   const [vendedor, setVendedor] = useState('')
   const [fora, setFora] = useState<Set<string>>(() => lerFora(hojeISO()))
@@ -61,17 +66,29 @@ export default function Carga() {
 
   const doDia = useLiveQuery(async () =>
     (await db.pedidos.toArray())
-      .filter((p) => (STATUS_CARGA as readonly string[]).includes(p.status) && new Date(p.data_pedido).toLocaleDateString('en-CA') === dia)
+      .filter((p) => {
+        if (!(STATUS_CARGA as readonly string[]).includes(p.status)) return false
+        const d = new Date(p.data_pedido).toLocaleDateString('en-CA')
+        return d >= ini && d <= fim
+      })
       .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0)),
-  [dia]) ?? []
+  [ini, fim]) ?? []
 
   const vendedores = [...new Set(doDia.map((p) => p.vendedor_id))]
   const listados = vendedor ? doDia.filter((p) => p.vendedor_id === vendedor) : doDia
   const selecionados = listados.filter((p) => !fora.has(p.id))
-  const dados: DadosCarga = { titulo: `Carga de ${data(dia)}`, pedidos: selecionados, clientes, formas, perfis, empresa, vendedor: (vendedor ? perfis.get(vendedor)?.nome : perfil?.nome) ?? undefined }
+  const dados: DadosCarga = { titulo: ini === fim ? `Carga de ${data(ini)}` : `Carga de ${data(ini)} a ${data(fim)}`, pedidos: selecionados, clientes, formas, perfis, empresa, vendedor: (vendedor ? perfis.get(vendedor)?.nome : perfil?.nome) ?? undefined }
   const t = totaisCarga(dados)
 
-  function trocarDia(novo: string) { if (!novo) return; setDia(novo); setFora(lerFora(novo)); setTicados(lerTicados(novo)) }
+  function trocarPeriodo(a: string, b: string) {
+    if (!a || !b) return
+    if (b < a) [a, b] = [b, a]
+    setIni(a); setFim(b)
+    const chave = a === b ? a : `${a}_${b}`
+    setFora(lerFora(chave)); setTicados(lerTicados(chave))
+  }
+  // As setas andam o período inteiro um dia para trás ou para frente
+  const andar = (n: number) => trocarPeriodo(somarDias(ini, n), somarDias(fim, n))
   function ticar(id: string) {
     const s = new Set(ticados)
     if (s.has(id)) s.delete(id); else s.add(id)
@@ -105,10 +122,15 @@ export default function Carga() {
       <Cabecalho titulo="Carga" voltar="/mais"
         acao={<button className="rounded-full p-2 hover:bg-white/10" aria-label="Imprimir" disabled={!selecionados.length} onClick={abrirImpressao}><Icone nome="impressora" /></button>} />
       <div className="sticky top-[calc(env(safe-area-inset-top)+3.75rem)] z-10 space-y-2 bg-fundo p-4 pb-2">
-        <div className="flex items-center gap-2">
-          <button className="btn-secundario px-3" aria-label="Dia anterior" onClick={() => trocarDia(somarDias(dia, -1))}><Icone nome="voltar" /></button>
-          <input type="date" className="campo text-center font-bold" value={dia} onChange={(e) => trocarDia(e.target.value)} />
-          <button className="btn-secundario px-3" aria-label="Próximo dia" onClick={() => trocarDia(somarDias(dia, 1))}><Icone nome="voltar" className="h-5 w-5 rotate-180" /></button>
+        <div className="flex items-end gap-2">
+          <button className="btn-secundario px-3" aria-label="Dia anterior" onClick={() => andar(-1)}><Icone nome="voltar" /></button>
+          <label className="min-w-0 flex-1 text-xs font-semibold text-stone-500">Início
+            <input type="date" className="campo px-1 text-center font-bold" value={ini} onChange={(e) => trocarPeriodo(e.target.value, e.target.value > fim ? e.target.value : fim)} />
+          </label>
+          <label className="min-w-0 flex-1 text-xs font-semibold text-stone-500">Final
+            <input type="date" className="campo px-1 text-center font-bold" value={fim} onChange={(e) => trocarPeriodo(e.target.value < ini ? e.target.value : ini, e.target.value)} />
+          </label>
+          <button className="btn-secundario px-3" aria-label="Próximo dia" onClick={() => andar(1)}><Icone nome="voltar" className="h-5 w-5 rotate-180" /></button>
         </div>
         {vendedores.length > 1 && (
           <select className="campo" value={vendedor} onChange={(e) => setVendedor(e.target.value)}>
@@ -130,7 +152,7 @@ export default function Carga() {
       </div>
 
       <main className="space-y-2 px-4 pb-4">
-        {!doDia.length && <Vazio texto="Nenhum pedido aprovado neste dia." />}
+        {!doDia.length && <Vazio texto="Nenhum pedido aprovado neste período." />}
 
         {aba === 'vendas' && !!listados.length && <>
           <div className="flex items-center justify-between text-sm">

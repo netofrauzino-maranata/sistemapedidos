@@ -5,7 +5,9 @@
 //
 // A API documentada cria/atualiza clientes e produtos. Pedidos vão por
 // POST /atendimentos (existe, mas não é documentado): chegam lá em aberto e a
-// nota é emitida no painel deles.
+// nota é emitida no painel deles. Regra do Neto (08/12/2026): cliente é achado
+// pelo CNPJ e nunca alterado lá; o pedido leva produtos, quantidades e preços do
+// app, e a forma/condição de pagamento ficam as do cadastro do cliente lá.
 //
 // Ações (POST JSON):
 //   { acao: 'testar' }
@@ -146,18 +148,20 @@ async function categoriaVe(ch: Chaves, nome: string): Promise<{ CODIGO: number; 
 // Procura o cadastro que já exista lá, para não duplicar
 async function procurar(ch: Chaves, entidade: string, r: any): Promise<{ codigo: number; nosso: boolean } | null> {
   const recurso = entidade === 'cliente' ? 'clientes' : 'produtos'
-  const ref = String(r.codigo)
-  if (seguroParaFiltro(ref)) {
-    const c = await buscar(ch, recurso, `REFERENCIAS_INTEGRACAO:IGUAL:${ref}`).catch(() => null)
-    if (c) return { codigo: c, nosso: true }
-  }
+  // Cliente: o CNPJ/CPF manda. Achou lá, usa o cadastro deles como está.
   if (entidade === 'cliente') {
     const doc = dig(r.cpf_cnpj)
     if (doc) {
       const c = await buscar(ch, recurso, `DOCUMENTO:IGUAL:${doc}`).catch(() => null)
       if (c) return { codigo: c, nosso: false }
     }
-  } else {
+  }
+  const ref = String(r.codigo)
+  if (seguroParaFiltro(ref)) {
+    const c = await buscar(ch, recurso, `REFERENCIAS_INTEGRACAO:IGUAL:${ref}`).catch(() => null)
+    if (c) return { codigo: c, nosso: entidade !== 'cliente' }
+  }
+  if (entidade === 'produto') {
     if (r.gtin && seguroParaFiltro(r.gtin)) {
       const c = await buscar(ch, recurso, `CODIGO_BARRAS:IGUAL:${r.gtin}`).catch(() => null)
       if (c) return { codigo: c, nosso: false }
@@ -186,8 +190,12 @@ async function sincronizar(ch: Chaves, entidade: 'cliente' | 'produto', ids: str
     try {
       let codigo: number | null = v?.ve_codigo ?? null
       let origem: string | null = v?.origem ?? null
-      if (codigo && origem === 'criado') {
-        // Fomos nós que cadastramos: atualiza os dados básicos
+      if (codigo && entidade === 'cliente') {
+        // Cliente que já está lá nunca é alterado (e-mail, pagamento e fiscal
+        // são parametrizados no VendasExternas)
+        resultado.sem_mudanca++
+      } else if (codigo && origem === 'criado') {
+        // Produto que nós cadastramos: atualiza os dados básicos
         await ve(ch, 'PUT', `/${recurso}/${codigo}`,
           entidade === 'cliente' ? payloadCliente(r, false) : payloadProduto(r, ch, false))
         resultado.atualizados++
@@ -276,10 +284,22 @@ function explicarErro(msg: string) {
   return msg
 }
 
+// Forma e condição de pagamento que já estão no cadastro do cliente no VendasExternas
+async function pagamentoDoCliente(ch: Chaves, codigo: number) {
+  try {
+    const c = await ve(ch, 'GET', `/clientes/${codigo}`)
+    const cv = c?.COMERCIAL_VENDA ?? c?.REGISTROS?.[0]?.COMERCIAL_VENDA ?? {}
+    const meio = Number(cv?.MEIO_PAGAMENTO?.CODIGO ?? cv?.MEIO_PAGAMENTO) || null
+    const cond = Number(cv?.CONDICAO_PAGAMENTO?.CODIGO ?? cv?.CONDICAO_PAGAMENTO) || null
+    if (!meio && !cond) return null
+    return semVazios({ MEIO_PAGAMENTO: meio ? { CODIGO: meio } : undefined, CONDICAO_PAGAMENTO: cond ? { CODIGO: cond } : undefined })
+  } catch { return null }
+}
+
 async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
   const resultado = { enviados: [] as { id: string; numero: number; ve_codigo: number }[], ja_enviados: 0, erros: [] as { id: string; numero: number; erro: string }[] }
   const { data: peds, error } = await admin.from('pedidos')
-    .select('*, pedido_itens(*), formas_pagamento(nome)').in('id', ids)
+    .select('*, pedido_itens(*), formas_pagamento(nome), condicoes_pagamento(nome)').in('id', ids)
   if (error) throw error
   const { data: jaFoi } = await admin.from('ve_pedidos').select('*').in('pedido_id', ids)
   const enviados = new Map((jaFoi ?? []).map((x: any) => [x.pedido_id, x]))
@@ -314,9 +334,6 @@ async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
       }
       const faltando = p.pedido_itens.filter((i: any) => !cod('produto', i.produto_id)).map((i: any) => nomeProd(i.produto_id))
       if (faltando.length) throw new Error('Produto não ligado ao VendasExternas: ' + faltando.join(', '))
-      const meio = m('forma', p.forma_pagamento_id)
-      const cond = m('condicao', p.condicao_pagamento_id)
-      if (!meio || !cond) throw new Error('Forma ou condição de pagamento sem correspondência (aba Conexão)')
       const vendedor = m('vendedor', p.vendedor_id)
       const itens = [...p.pedido_itens].sort((a: any, b: any) => a.item - b.item).map((i: any) => semVazios({
         PRODUTO: { CODIGO: cod('produto', i.produto_id) },
@@ -339,10 +356,23 @@ async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
         FRETE_VALOR: Number(p.frete) ? n2(p.frete) : undefined,
         TOTAL: n2(p.total),
         ITENS: itens,
-        PAGAMENTOS: [{ VALOR: n2(p.total), MEIO_PAGAMENTO: { CODIGO: meio }, CONDICAO_PAGAMENTO: { CODIGO: cond } }],
-        TEXTOS: semVazios({ OBSERVACAO: [`Pedido ${p.numero} do app Maranata`, p.observacao].filter(Boolean).join(' · ') }),
+        TEXTOS: semVazios({ OBSERVACAO: [
+          `Pedido ${p.numero} do app Maranata`,
+          [p.formas_pagamento?.nome, p.condicoes_pagamento?.nome].filter(Boolean).length
+            ? 'Pagamento no app: ' + [p.formas_pagamento?.nome, p.condicoes_pagamento?.nome].filter(Boolean).join(' / ') : '',
+          p.observacao,
+        ].filter(Boolean).join(' · ') }),
       })
-      const j = await ve(ch, 'POST', '/atendimentos', corpo)
+      // Pagamento: não mandamos o do app. Vale o parametrizado no cadastro do
+      // cliente lá. Se a API exigir, usa a forma/condição do próprio cadastro dele.
+      let j: any
+      try {
+        j = await ve(ch, 'POST', '/atendimentos', corpo)
+      } catch (e) {
+        const pg = await pagamentoDoCliente(ch, cliente)
+        if (!pg || !/pagamento|meio|condi/i.test(String(e))) throw e
+        j = await ve(ch, 'POST', '/atendimentos', { ...corpo, PAGAMENTOS: [{ VALOR: n2(p.total), ...pg }] })
+      }
       const codigo = Number(j?.CODIGO) || null
       await admin.from('ve_pedidos').upsert({ pedido_id: p.id, ve_codigo: codigo, enviado_em: new Date().toISOString(), erro: null })
       await admin.from('pedidos').update({ exportado_nfe_em: new Date().toISOString() }).eq('id', p.id)
