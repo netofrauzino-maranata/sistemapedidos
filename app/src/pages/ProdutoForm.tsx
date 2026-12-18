@@ -21,13 +21,25 @@ function vazio(): Produto {
 }
 
 // reduz a foto no celular antes de enviar (catálogo fica leve)
-async function reduzirImagem(arquivo: File, max = 800): Promise<Blob> {
+// Foto em boa resolução (até 1600 px no lado maior), fundo branco (PNG transparente não fica preto)
+// e qualidade alta; só baixa a qualidade se passar do limite de 2 MB do bucket.
+async function reduzirImagem(arquivo: File, max = 1600): Promise<Blob> {
   const img = await createImageBitmap(arquivo)
   const escala = Math.min(1, max / Math.max(img.width, img.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(img.width * escala); canvas.height = Math.round(img.height * escala)
-  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-  return new Promise((ok) => canvas.toBlob((b) => ok(b!), 'image/jpeg', 0.82))
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  const gerar = (q: number) => new Promise<Blob>((ok, falha) =>
+    canvas.toBlob((b) => (b ? ok(b) : falha(new Error('não foi possível ler a imagem'))), 'image/jpeg', q))
+  let blob = await gerar(0.92)
+  for (const q of [0.85, 0.78, 0.7]) {
+    if (blob.size <= 1_900_000) break
+    blob = await gerar(q)
+  }
+  return blob
 }
 
 export default function ProdutoForm() {
@@ -75,7 +87,7 @@ export default function ProdutoForm() {
     try {
       const blob = await reduzirImagem(arq)
       const caminho = `${p!.id}/${Date.now()}.jpg`
-      const { error } = await supabase.storage.from('produtos').upload(caminho, blob, { contentType: 'image/jpeg', upsert: true })
+      const { error } = await supabase.storage.from('produtos').upload(caminho, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
       if (error) throw error
       set({ foto_url: supabase.storage.from('produtos').getPublicUrl(caminho).data.publicUrl })
       setMsg({ tipo: 'ok', texto: 'Foto carregada. Toque em "Salvar produto" para gravar.' })
