@@ -25,6 +25,7 @@ import TabelasPreco from './pages/TabelasPreco'
 import Impressora from './pages/Impressora'
 import Carga from './pages/Carga'
 import Categorias from './pages/Categorias'
+import EditarCatalogo from './pages/EditarCatalogo'
 import CatalogoCliente from './pages/CatalogoCliente'
 import PedidosCatalogo from './pages/PedidosCatalogo'
 import EntradasHistorico from './pages/EntradasHistorico'
@@ -84,6 +85,7 @@ export default function App() {
         <Route path="config/usuarios" element={<SoGestor><Usuarios /></SoGestor>} />
         <Route path="config/impressora" element={<Impressora />} />
         <Route path="config/categorias" element={<SoGestor><Categorias /></SoGestor>} />
+        <Route path="config/catalogo" element={<SoGestor><EditarCatalogo /></SoGestor>} />
         <Route path="config/tabelas" element={<SoGestor><TabelasPreco /></SoGestor>} />
         <Route path="config/tabelas/:id" element={<SoGestor><TabelasPreco /></SoGestor>} />
         <Route path="*" element={<Navigate to="/" replace />} />

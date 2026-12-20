@@ -3,12 +3,13 @@ import { useParams } from 'react-router-dom'
 import { brl, normalizar, num } from '../lib/formato'
 import { supabase } from '../lib/supabase'
 import { fotoDoProduto } from '../lib/fotos'
+import { DESTAQUES } from '../lib/catalogo'
 
 // Catálogo online do cliente (página pública, sem login).
 // O link é único de cada cliente: já mostra o preço da tabela dele.
 // O cliente escolhe as quantidades e envia; chega para a Maranata aprovar.
 
-interface ProdutoCat { id: string; codigo: string; nome: string; unidade: string; qtd_embalagem: number; marca: string | null; descricao?: string | null; foto_url: string | null; categoria: string | null; preco: number }
+interface ProdutoCat { id: string; codigo: string; nome: string; unidade: string; qtd_embalagem: number; marca: string | null; descricao?: string | null; foto_url: string | null; categoria: string | null; destaque?: boolean; preco: number }
 interface DadosCat { cliente: string | null; empresa: { nome: string; telefone: string | null; whatsapp: string | null } | null; produtos: ProdutoCat[] }
 
 const OUTROS = 'Outros'
@@ -49,7 +50,9 @@ export default function CatalogoCliente() {
     const s = new Set<string>()
     dados?.produtos.forEach((p) => s.add(p.categoria ?? OUTROS))
     // o banco já manda na ordem das categorias (categorias.ordem); só joga "Outros" para o fim
-    return [...s].sort((a, b) => (a === OUTROS ? 1 : b === OUTROS ? -1 : 0))
+    const lista = [...s].sort((a, b) => (a === OUTROS ? 1 : b === OUTROS ? -1 : 0))
+    // Destaques abrem o catálogo (o item continua também na categoria dele)
+    return dados?.produtos.some((p) => p.destaque) && !s.has(DESTAQUES) ? [DESTAQUES, ...lista] : lista
   }, [dados])
 
   if (erro) return <Tela><p className="cartao text-center text-stone-700">{erro}</p></Tela>
@@ -62,8 +65,11 @@ export default function CatalogoCliente() {
   const definir = (id: string, v: number) => setCarrinho((c) => ({ ...c, [id]: Math.max(0, Math.min(99999, Math.round(v))) }))
 
   const t = normalizar(q)
-  const visiveis = dados.produtos.filter((p) => (!cat || (p.categoria ?? OUTROS) === cat) && (!t || normalizar(`${p.codigo} ${p.nome} ${p.marca ?? ''}`).includes(t)))
-  const grupos = categorias.map((c) => ({ c, ps: visiveis.filter((p) => (p.categoria ?? OUTROS) === c) })).filter((g) => g.ps.length)
+  const visiveis = dados.produtos.filter((p) => !t || normalizar(`${p.codigo} ${p.nome} ${p.marca ?? ''}`).includes(t))
+  const grupos = categorias
+    .filter((c) => (cat ? c === cat : !(t && c === DESTAQUES))) // na busca não repete os destaques
+    .map((c) => ({ c, ps: visiveis.filter((p) => (c === DESTAQUES ? p.destaque : (p.categoria ?? OUTROS) === c)) }))
+    .filter((g) => g.ps.length)
 
   async function enviar() {
     const lista = itens.map((i) => ({ produto_id: i.p.id, quantidade: i.q }))
@@ -118,7 +124,7 @@ export default function CatalogoCliente() {
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
               {['', ...categorias].map((c) => (
                 <button key={c || 'todos'} onClick={() => setCat(c)}
-                  className={'etiqueta shrink-0 px-3 py-1.5 text-sm ' + (cat === c ? 'bg-marca-700 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200')}>{c || 'Todos'}</button>
+                  className={'etiqueta shrink-0 px-3 py-1.5 text-sm ' + (cat === c ? 'bg-marca-700 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200')}>{c === DESTAQUES ? '★ ' : ''}{c || 'Todos'}</button>
               ))}
             </div>
           )}
@@ -129,7 +135,7 @@ export default function CatalogoCliente() {
         {!grupos.length && <p className="cartao text-center text-sm text-stone-500">Nenhum produto encontrado.</p>}
         {grupos.map((g) => (
           <section key={g.c}>
-            {categorias.length > 1 && <h2 className="mb-2 flex items-center gap-2 font-extrabold uppercase tracking-wide text-marca-800"><span className="h-5 w-1.5 rounded bg-destaque" />{g.c}</h2>}
+            {categorias.length > 1 && <h2 className="mb-2 flex items-center gap-2 font-extrabold uppercase tracking-wide text-marca-800"><span className="h-5 w-1.5 rounded bg-destaque" />{g.c === DESTAQUES ? '★ ' : ''}{g.c}</h2>}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {g.ps.map((p) => {
                 const qtd = carrinho[p.id] ?? 0
