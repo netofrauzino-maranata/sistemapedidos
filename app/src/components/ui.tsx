@@ -128,6 +128,7 @@ const caminhos: Record<string, ReactNode> = {
   lixo: <><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15" /></>,
   editar: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   estoque: <><path d="M3 21V8l9-5 9 5v13" /><path d="M7 21v-8h10v8M7 17h10" /></>,
+  trofeu: <><path d="M7 4h10v6a5 5 0 0 1-10 0z" /><path d="M7 6H3v1a4 4 0 0 0 4 4M17 6h4v1a4 4 0 0 1-4 4M12 15v5M8 20h8" /></>,
   grafico: <><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></>,
   livro: <><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z" /><path d="M8 4v16" /></>,
   exportar: <><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 21h14" /></>,

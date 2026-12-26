@@ -10,16 +10,21 @@ import { nomeCliente, useEmpresa } from '../lib/hooks'
 import { pdfRelatorio, type LinhaRelatorio, type OpcoesRelatorio } from '../lib/pdf'
 import { STATUS_LABEL, type StatusPedido } from '../lib/tipos'
 import { RelClientes, RelFornecedores } from './RelatoriosCadastro'
+import { RelMargem, RelRankings } from './RelatoriosMargem'
 import { BotoesPdf, MovEstoque, NecessidadeCompra, RelatorioEstoque, VendasCategoria } from './RelatoriosExtras'
 
 // Relatórios no modelo do sistema antigo: uma lista; cada um abre com filtro
 // de período e vendedor e gera PDF. Calculado com os dados do aparelho.
 
 type Rel = 'vendas' | 'produtos_detalhe' | 'produtos_resumo' | 'categoria' | 'compra' | 'movimento' | 'estoque' | 'zerados'
-  | 'vendedor' | 'cliente' | 'positivacao' | 'clientes' | 'fornecedores'
+  | 'margem' | 'rankings' | 'vendedor' | 'cliente' | 'positivacao' | 'clientes' | 'fornecedores'
 
 interface ItemMenu { id: Rel; nome: string; desc: string; icone: string; gestor?: boolean; periodo: boolean }
 const MENU: { titulo: string; itens: ItemMenu[] }[] = [
+  { titulo: 'Resultado', itens: [
+    { id: 'margem', nome: 'Margem e lucratividade', desc: 'Custo x venda, com gráfico por data', icone: 'grafico', gestor: true, periodo: true },
+    { id: 'rankings', nome: 'Top 10', desc: 'Mais vendidos, mais lucrativos e melhores clientes', icone: 'trofeu', gestor: true, periodo: true },
+  ] },
   { titulo: 'Vendas', itens: [
     { id: 'vendas', nome: 'Relatório de vendas', desc: 'Cada venda do período, com totais', icone: 'pedido', periodo: true },
     { id: 'produtos_detalhe', nome: 'Produtos vendidos (detalhe)', desc: 'Cada produto e para quem vendeu', icone: 'produto', periodo: true },
@@ -66,7 +71,7 @@ export default function Relatorios() {
       <>
         <Cabecalho titulo="Relatórios" voltar="/mais" />
         <main className="space-y-4 p-4">
-          {MENU.map((g) => (
+          {MENU.filter((g) => gestor || g.itens.some((i) => !i.gestor)).map((g) => (
             <section key={g.titulo}>
               <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-stone-500">{g.titulo}</h2>
               <nav className="cartao divide-y divide-stone-100 p-0">
@@ -244,10 +249,12 @@ function Relatorio({ item }: { item: ItemMenu }) {
                 </Campo>
               )}
             </div>
-            {!['movimento', 'clientes', 'fornecedores'].includes(rel) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={incluirOrc} onChange={(e) => setIncluirOrc(e.target.checked)} /> Incluir orçamentos</label>}
+            {!['movimento', 'clientes', 'fornecedores', 'margem', 'rankings'].includes(rel) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={incluirOrc} onChange={(e) => setIncluirOrc(e.target.checked)} /> Incluir orçamentos</label>}
           </section>
         )}
 
+        {rel === 'margem' && <RelMargem ini={ini} fim={fim} vendedor={vendedor} periodo={textoPeriodo} />}
+        {rel === 'rankings' && <RelRankings ini={ini} fim={fim} vendedor={vendedor} periodo={textoPeriodo} />}
         {rel === 'categoria' && r && <VendasCategoria pedidos={r.lista} periodo={textoPeriodo} />}
         {rel === 'compra' && <NecessidadeCompra />}
         {rel === 'movimento' && <MovEstoque ini={ini} fim={fim} periodo={textoPeriodo} />}
