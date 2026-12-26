@@ -1,6 +1,6 @@
 // Tipos espelhando as tabelas do Supabase (supabase/migrations).
 
-export type Papel = 'gestor' | 'vendedor'
+export type Papel = 'gestor' | 'vendedor' | 'motorista'
 export type StatusPedido = 'orcamento' | 'pendente' | 'confirmado' | 'faturado' | 'entregue' | 'cancelado'
 export type SyncStatus = 'pendente' | 'ok' | 'erro'
 

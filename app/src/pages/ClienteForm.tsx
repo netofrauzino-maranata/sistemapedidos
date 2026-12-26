@@ -226,7 +226,7 @@ export default function ClienteForm() {
               <Campo rotulo="Vendedor responsável">
                 <select className="campo" value={c.vendedor_id ?? ''} onChange={(e) => set({ vendedor_id: e.target.value || null })}>
                   <option value="">Todos os vendedores</option>
-                  {[...perfis.values()].filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                  {[...perfis.values()].filter((p) => p.ativo && p.papel !== 'motorista').map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                 </select>
               </Campo>
               <Campo rotulo="Limite de crédito (R$)">

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { db, limparBancoLocal } from './db'
 import { supabase } from './supabase'
+import { entregasPendentes, limparRotaLocal } from './rota'
 import { iniciarSincronizacaoAutomatica } from './sync'
 import type { Perfil } from './tipos'
 
@@ -37,16 +38,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id
   useEffect(() => {
     if (!uid) return
-    // perfil direto do servidor na entrada (o resto vem pela sincronização)
-    supabase.from('perfis').select('*').eq('id', uid).maybeSingle().then(({ data }) => {
-      if (data) void db.perfis.put(data as Perfil)
-    })
-    return iniciarSincronizacaoAutomatica()
+    // perfil direto do servidor na entrada (o resto vem pela sincronização).
+    // Motorista não sincroniza nada: a tela dele lê só a rota (lib/rota.ts).
+    let cancelado = false
+    let parar: (() => void) | undefined
+    void (async () => {
+      let p: Perfil | undefined
+      try {
+        const { data } = await supabase.from('perfis').select('*').eq('id', uid).maybeSingle()
+        if (data) { p = data as Perfil; await db.perfis.put(p) }
+      } catch { /* sem internet */ }
+      p ??= await db.perfis.get(uid)
+      if (cancelado || p?.papel === 'motorista') return
+      parar = iniciarSincronizacaoAutomatica()
+    })()
+    return () => { cancelado = true; parar?.() }
   }, [uid])
 
   const perfil = useLiveQuery(() => (uid ? db.perfis.get(uid) : undefined), [uid]) ?? null
 
   const sair = async () => {
+    if (perfil?.papel === 'motorista') {
+      const n = entregasPendentes()
+      if (n && !confirm(`Há ${n} entrega(s) marcada(s) sem internet que ainda não foram enviadas. Sair mesmo assim?`)) return
+      limparRotaLocal()
+    }
     const pendentes = await db.pedidos.where('_sync').notEqual('ok').count()
     if (pendentes && !confirm(`Há ${pendentes} pedido(s) não enviados. Se sair agora eles serão perdidos. Sair mesmo assim?`)) return
     await supabase.auth.signOut({ scope: 'local' }) // funciona até sem internet

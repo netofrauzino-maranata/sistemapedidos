@@ -18,7 +18,7 @@ export default function Usuarios() {
   useEffect(() => { void carregar() }, [])
 
   async function alterar(p: Perfil, mud: Partial<Perfil>) {
-    if (p.id === eu?.id && (mud.ativo === false || mud.papel === 'vendedor')) return setErro('Você não pode tirar seu próprio acesso de gestor.')
+    if (p.id === eu?.id && (mud.ativo === false || (mud.papel && mud.papel !== 'gestor'))) return setErro('Você não pode tirar seu próprio acesso de gestor.')
     const { error } = await supabase.from('perfis').update(mud).eq('id', p.id)
     if (error) setErro(error.message); else void carregar()
   }
@@ -27,7 +27,7 @@ export default function Usuarios() {
     <>
       <Cabecalho titulo="Usuários" voltar />
       <main className="space-y-3 p-4">
-        <Aviso>Para incluir um vendedor: ele abre o app, toca em <b>Criar conta</b> e você libera aqui.</Aviso>
+        <Aviso>Para incluir um vendedor ou motorista: ele abre o app, toca em <b>Criar conta</b> e você escolhe o perfil e libera aqui. O motorista só vê a rota que você envia pela tela Carga.</Aviso>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         {lista.map((p) => (
           <div key={p.id} className="cartao space-y-2">
@@ -40,7 +40,7 @@ export default function Usuarios() {
             </div>
             <div className="flex gap-2">
               <select className="campo" value={p.papel} onChange={(e) => void alterar(p, { papel: e.target.value as Perfil['papel'] })}>
-                <option value="vendedor">Vendedor</option><option value="gestor">Gestor</option>
+                <option value="vendedor">Vendedor</option><option value="motorista">Motorista (só a rota de entrega)</option><option value="gestor">Gestor</option>
               </select>
               <button className={p.ativo ? 'btn-perigo shrink-0' : 'btn-primario shrink-0'} onClick={() => void alterar(p, { ativo: !p.ativo })}>
                 {p.ativo ? 'Bloquear' : 'Liberar'}
