@@ -94,6 +94,14 @@ Tela `/carga` (gestor, `pages/Carga.tsx`): pedidos pendente/confirmado/faturado 
 ## Relatórios extras
 `pages/RelatoriosExtras.tsx` (abas em Relatórios): menu no modelo do sistema antigo (Relatório de vendas, Produtos vendidos detalhe e resumo, Necessidade de compra, Mov. estoque, Estoque, Itens zerados, por categoria, vendedor, cliente, sem compra), aberto por `?r=`. Necessidade de compra (média diária x dias + mínimo - saldo; inclui trocas). PDF genérico `pdfRelatorio` em `pdf.ts`. Categorias (11 grupos criados em 22/11/2026, ordem em `categorias.ordem`, que o catálogo online e o PDF seguem) se organizam em Mais > Categorias de produtos (`pages/Categorias.tsx`, mover produtos em lote). Validade é opcional na entrada.
 
+## Relatório de vendas (painel de decisão)
+`pages/PainelVendas.tsx` no topo de `/relatorios?r=vendas`, contas em `lib/painel.ts` (puras), gráfico `components/GraficoVendas.tsx`. Mostra vendido, lucro e margem (só gestor), ritmo de 7 dias, projeção do mês, "O que fazer agora", venda por dia e por dia da semana; a lista de vendas vem depois.
+Projeção = vendido + média de cada dia da semana que falta (até 28 dias antes de hoje, dias parados contam zero; precisa de 7 dias de base). Comparação com período anterior só aparece se ele estiver inteiro nos dados (os pedidos do app começam em 06/12/2026).
+Meta e despesas por mês em `metas_mes` (migração `20261226190000`, só gestor), digitadas pelo Neto no botão do painel. Nunca invente meta.
+
+## Campo de data
+Use sempre `CampoData` (`components/ui.tsx`), nunca `<input type="date">` direto: no iPhone o campo nativo fica mais largo que o espaço e sai do cartão. Valores em R$ não levam `truncate`: dê a linha inteira a eles.
+
 ## Margem e top 10 (só gestor)
 `pages/RelatoriosMargem.tsx` (`/relatorios?r=margem` e `?r=rankings`), contas em `lib/margem.ts`, gráfico em `components/GraficoMargem.tsx` (SVG, sem biblioteca).
 **Margem = lucro / venda, nunca lucro / custo** (regra do Neto). Venda com o desconto do pedido rateado nos itens e sem frete. Trocas, orçamentos e cancelados ficam fora; produto sem custo aparece em aviso e fica fora da margem.

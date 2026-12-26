@@ -86,8 +86,14 @@ export async function lerVendas(ini: string, fim: string, vendedor: string) {
   return { vendas: todos.filter((p) => !fora.has(p.forma_pagamento_id ?? '')), trocas: todos.filter((p) => fora.has(p.forma_pagamento_id ?? '')) }
 }
 
+// Dia da primeira venda que este aparelho conhece: antes dele não dá para comparar períodos.
+export async function primeiraVenda(): Promise<string | null> {
+  const { vendas } = await lerVendas('0000-01-01', '9999-12-31', '')
+  return vendas.reduce<string | null>((m, p) => { const d = diaDe(p.data_pedido); return m && m <= d ? m : d }, null)
+}
+
 // ---------- datas ----------
-const doDia = (d: string) => new Date(d + 'T12:00:00')
+export const doDia = (d: string) => new Date(d + 'T12:00:00')
 const iso = (d: Date) => d.toLocaleDateString('en-CA')
 export function somaDias(d: string, n: number) { const x = doDia(d); x.setDate(x.getDate() + n); return iso(x) }
 

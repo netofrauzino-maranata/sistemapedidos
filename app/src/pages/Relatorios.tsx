@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Cabecalho, Campo, Icone } from '../components/ui'
+import { Cabecalho, Campo, CampoData, Icone } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { baixarArquivo, gerarCsv } from '../lib/csv'
 import { db, formasForaDeVenda } from '../lib/db'
@@ -10,6 +10,7 @@ import { nomeCliente, useEmpresa } from '../lib/hooks'
 import { pdfRelatorio, type LinhaRelatorio, type OpcoesRelatorio } from '../lib/pdf'
 import { STATUS_LABEL, type StatusPedido } from '../lib/tipos'
 import { RelClientes, RelFornecedores } from './RelatoriosCadastro'
+import { PainelVendas } from './PainelVendas'
 import { RelMargem, RelRankings } from './RelatoriosMargem'
 import { BotoesPdf, MovEstoque, NecessidadeCompra, RelatorioEstoque, VendasCategoria } from './RelatoriosExtras'
 
@@ -26,7 +27,7 @@ const MENU: { titulo: string; itens: ItemMenu[] }[] = [
     { id: 'rankings', nome: 'Top 10', desc: 'Mais vendidos, mais lucrativos e melhores clientes', icone: 'trofeu', gestor: true, periodo: true },
   ] },
   { titulo: 'Vendas', itens: [
-    { id: 'vendas', nome: 'Relatório de vendas', desc: 'Cada venda do período, com totais', icone: 'pedido', periodo: true },
+    { id: 'vendas', nome: 'Relatório de vendas', desc: 'Painel do período, meta e cada venda', icone: 'pedido', periodo: true },
     { id: 'produtos_detalhe', nome: 'Produtos vendidos (detalhe)', desc: 'Cada produto e para quem vendeu', icone: 'produto', periodo: true },
     { id: 'produtos_resumo', nome: 'Produtos vendidos (resumo)', desc: 'Quantidade e valor de cada produto', icone: 'caixa', periodo: true },
     { id: 'categoria', nome: 'Vendas por categoria', desc: 'Biscoito, doce... e os itens de cada grupo', icone: 'grafico', periodo: true },
@@ -104,6 +105,7 @@ function Relatorio({ item }: { item: ItemMenu }) {
   const [vendedor, setVendedor] = useState('')
   const [incluirOrc, setIncluirOrc] = useState(false)
   const [aberto, setAberto] = useState<string | null>(null)
+  const [todas, setTodas] = useState(false)
   const rel = item.id
   const textoPeriodo = `${data(ini)} a ${data(fim)}`
 
@@ -239,8 +241,8 @@ function Relatorio({ item }: { item: ItemMenu }) {
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Campo rotulo="De"><input type="date" className="campo" value={ini} onChange={(e) => { if (e.target.value) { setIni(e.target.value); setAtalho('') } }} /></Campo>
-              <Campo rotulo="Até"><input type="date" className="campo" value={fim} onChange={(e) => { if (e.target.value) { setFim(e.target.value); setAtalho('') } }} /></Campo>
+              <Campo rotulo="De"><CampoData className="campo" value={ini} onChange={(e) => { if (e.target.value) { setIni(e.target.value); setAtalho('') } }} /></Campo>
+              <Campo rotulo="Até"><CampoData className="campo" value={fim} onChange={(e) => { if (e.target.value) { setFim(e.target.value); setAtalho('') } }} /></Campo>
               {gestor && rel !== 'movimento' && rel !== 'fornecedores' && (
                 <Campo rotulo="Vendedor" className="col-span-2">
                   <select className="campo" value={vendedor} onChange={(e) => setVendedor(e.target.value)}>
@@ -263,12 +265,20 @@ function Relatorio({ item }: { item: ItemMenu }) {
         {rel === 'fornecedores' && <RelFornecedores ini={ini} fim={fim} periodo={textoPeriodo} />}
         {rel === 'zerados' && <RelatorioEstoque inicial="zerados" />}
 
+        {rel === 'vendas' && <PainelVendas ini={ini} fim={fim} vendedor={vendedor} />}
+
         {r && temTabela && <>
-          {rel !== 'positivacao' && (
-            <div className="grid grid-cols-3 gap-2 text-center">
+          {rel === 'vendas' && !!r.lista.length && (
+            <div className="px-1 pt-2">
+              <h2 className="font-bold">Vendas do período ({r.qtd})</h2>
+              {incluirOrc && <p className="text-xs text-stone-500">Orçamentos aparecem só nesta lista, na planilha e no PDF. O painel acima conta só vendas.</p>}
+            </div>
+          )}
+          {rel !== 'positivacao' && rel !== 'vendas' && (
+            <div className="grid grid-cols-2 gap-2 text-center">
               <div className="cartao p-2"><p className="text-[11px] text-stone-500">Vendas</p><p className="font-bold">{r.qtd}</p></div>
               <div className="cartao p-2"><p className="text-[11px] text-stone-500">Volumes</p><p className="font-bold">{num(r.volumes)}</p></div>
-              <div className="rounded-xl bg-marca-700 p-2 text-white"><p className="text-[11px] text-marca-100">Vendido</p><p className="truncate font-bold">{brl(r.total)}</p></div>
+              <div className="col-span-full rounded-xl bg-marca-700 p-2 text-white"><p className="text-[11px] text-marca-100">Vendido</p><p className="text-lg font-bold">{brl(r.total)}</p></div>
             </div>
           )}
           {rel === 'positivacao' && (
@@ -278,7 +288,7 @@ function Relatorio({ item }: { item: ItemMenu }) {
 
           <section className="cartao p-0">
             <ul className="divide-y divide-stone-100">
-              {rel === 'vendas' && r.lista.map((p) => (
+              {rel === 'vendas' && [...r.lista].reverse().slice(0, todas ? undefined : 10).map((p) => (
                 <li key={p.id}>
                   <Link to={`/pedidos/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                     <div className="min-w-0 flex-1">
@@ -322,6 +332,9 @@ function Relatorio({ item }: { item: ItemMenu }) {
                 </li>
               ))}
             </ul>
+            {rel === 'vendas' && r.lista.length > 10 && (
+              <button className="w-full border-t border-stone-100 py-3 text-sm font-bold text-marca-700" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar só as 10 últimas' : `Ver todas as ${r.lista.length}`}</button>
+            )}
             {!(rel === 'vendas' ? r.lista : rel === 'produtos_resumo' || rel === 'produtos_detalhe' ? r.produto : r[rel as 'vendedor']).length && (
               <p className="p-6 text-center text-sm text-stone-500">{rel === 'positivacao' ? 'Todos os clientes compraram no período.' : 'Sem vendas no período.'}</p>
             )}

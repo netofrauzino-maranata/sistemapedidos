@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Aviso, Cabecalho, Folha, Icone, Vazio } from '../components/ui'
+import { Aviso, Cabecalho, CampoData, Folha, Icone, Vazio } from '../components/ui'
 import { db } from '../lib/db'
 import { brl, data, hojeISO, num } from '../lib/formato'
 import { useAuth } from '../lib/auth'
@@ -125,10 +125,10 @@ export default function Carga() {
         <div className="flex items-end gap-2">
           <button className="btn-secundario px-3" aria-label="Dia anterior" onClick={() => andar(-1)}><Icone nome="voltar" /></button>
           <label className="min-w-0 flex-1 text-xs font-semibold text-stone-500">Início
-            <input type="date" className="campo px-1 text-center font-bold" value={ini} onChange={(e) => trocarPeriodo(e.target.value, e.target.value > fim ? e.target.value : fim)} />
+            <CampoData className="campo px-1 text-center font-bold" value={ini} onChange={(e) => trocarPeriodo(e.target.value, e.target.value > fim ? e.target.value : fim)} />
           </label>
           <label className="min-w-0 flex-1 text-xs font-semibold text-stone-500">Final
-            <input type="date" className="campo px-1 text-center font-bold" value={fim} onChange={(e) => trocarPeriodo(e.target.value < ini ? e.target.value : ini, e.target.value)} />
+            <CampoData className="campo px-1 text-center font-bold" value={fim} onChange={(e) => trocarPeriodo(e.target.value < ini ? e.target.value : ini, e.target.value)} />
           </label>
           <button className="btn-secundario px-3" aria-label="Próximo dia" onClick={() => andar(1)}><Icone nome="voltar" className="h-5 w-5 rotate-180" /></button>
         </div>
@@ -278,7 +278,7 @@ function Total({ rotulo, valor, destaque }: { rotulo: string; valor: string; des
   return (
     <div className={'rounded-xl px-2 py-1.5 ' + (destaque ? 'bg-marca-700 text-white' : 'bg-white ring-1 ring-stone-200')}>
       <p className={'text-[11px] ' + (destaque ? 'text-marca-100' : 'text-stone-500')}>{rotulo}</p>
-      <p className="truncate text-sm font-bold">{valor}</p>
+      <p className="text-[13px] font-bold">{valor}</p>
     </div>
   )
 }

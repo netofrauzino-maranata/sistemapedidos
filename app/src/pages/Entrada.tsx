@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useOnline } from '../components/Layout'
-import { Aviso, Busca, Cabecalho, Campo, Folha, Icone } from '../components/ui'
+import { Aviso, Busca, Cabecalho, Campo, CampoData, Folha, Icone } from '../components/ui'
 import { db } from '../lib/db'
 import { arred, brl, hojeISO, lerPreco, normalizar, num, precoTxt, uuid } from '../lib/formato'
 import { supabase } from '../lib/supabase'
@@ -101,7 +101,7 @@ export default function Entrada() {
               <option value="devolucao">Devolução de cliente</option><option value="outros">Outros</option>
             </select>
           </Campo>
-          <Campo rotulo="Data"><input type="date" className="campo" value={dataEntrada} onChange={(e) => setDataEntrada(e.target.value)} /></Campo>
+          <Campo rotulo="Data"><CampoData className="campo" value={dataEntrada} onChange={(e) => setDataEntrada(e.target.value)} /></Campo>
           <Campo rotulo="Fornecedor" className="col-span-2">
             <select className="campo" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)}>
               <option value="">Não informado</option>{fornecedores.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
@@ -125,7 +125,7 @@ export default function Entrada() {
             <Campo rotulo="Custo unitário"><input className="campo" inputMode="decimal" value={i.custo_unitario} onChange={(e) => atualizar(i.chave, { custo_unitario: e.target.value })}
               onBlur={() => { const v = lerPreco(i.custo_unitario, 4); if (!Number.isNaN(v)) atualizar(i.chave, { custo_unitario: precoTxt(v) }) }} /></Campo>
             <Campo rotulo="Lote"><input className="campo" value={i.lote} onChange={(e) => atualizar(i.chave, { lote: e.target.value })} placeholder="Nº do lote" /></Campo>
-            <Campo rotulo="Validade (opcional)"><input type="date" className="campo" value={i.data_validade} onChange={(e) => atualizar(i.chave, { data_validade: e.target.value })} /></Campo>
+            <Campo rotulo="Validade (opcional)"><CampoData className="campo" value={i.data_validade} onChange={(e) => atualizar(i.chave, { data_validade: e.target.value })} /></Campo>
             <p className="col-span-2 text-right text-sm text-stone-500">Subtotal {brl(arred(n(i.quantidade) * custo(i)))}</p>
           </section>
         ))}

@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { lerPreco, precoTxt } from '../lib/formato'
+import { data, lerPreco, precoTxt } from '../lib/formato'
 
 export function Campo({ rotulo, children, dica, className = '' }: { rotulo: string; children: ReactNode; dica?: string; className?: string }) {
   return (
@@ -25,6 +25,18 @@ export function CampoPreco({ valor, onChange, disabled, required, casas = 2 }: {
         if (!Number.isNaN(v)) onChange(v)
       }}
       onBlur={() => { if (texto.trim()) setTexto(precoTxt(valor)) }} />
+  )
+}
+
+// Campo de data. O iPhone desenha o campo nativo mais largo que o espaço e por extenso ("26 de dez. de 2026"),
+// saindo do cartão. Aqui a data aparece sempre como 26/12/2026 e o campo nativo fica por cima, transparente, só para abrir o calendário.
+export function CampoData({ className = 'campo', value, ...resto }: Omit<ComponentProps<'input'>, 'type' | 'value'> & { value: string }) {
+  return (
+    <span className={'relative block overflow-hidden whitespace-nowrap focus-within:border-marca-500 focus-within:ring-2 focus-within:ring-marca-100 ' + className}>
+      <span aria-hidden className={'text-base ' + (value ? 'text-stone-800' : 'text-stone-400')}>{value ? data(value) : 'dd/mm/aaaa'}</span>
+      <input {...resto} type="date" value={value} className="absolute inset-0 h-full w-full min-w-0 cursor-pointer appearance-none opacity-0"
+        onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* navegador antigo: abre do jeito dele */ } }} />
+    </span>
   )
 }
 

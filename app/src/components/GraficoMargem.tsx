@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { brl } from '../lib/formato'
+import { curto, escala, pct } from './grafico'
 import { lucro, margem, type Soma } from '../lib/margem'
 
 // Dois painéis com o mesmo eixo de datas: margem (linha) em cima e lucro (colunas) embaixo.
 // Tocar ou arrastar escolhe a data e mostra os números no quadro.
 
 export interface Ponto { chave: string; rotulo: string; completo: string; soma: Soma | null }
-export const pct = (v: number | null) => (v === null ? '-' : `${v.toFixed(1).replace('.', ',')}%`)
-
-function escala(min: number, max: number, partes: number) {
-  const bruto = (max - min || 1) / partes
-  const base = 10 ** Math.floor(Math.log10(bruto))
-  const passo = [1, 2, 5, 10].map((m) => m * base).find((p) => p >= bruto)!
-  const ini = Math.floor(min / passo + 1e-9) * passo, fim = Math.ceil(max / passo - 1e-9) * passo
-  const marcas: number[] = []
-  for (let v = ini; v <= fim + passo / 2; v += passo) marcas.push(Number(v.toFixed(6)))
-  return { ini, fim: fim === ini ? ini + passo : fim, marcas }
-}
-const curto = (v: number) => (Math.abs(v) >= 1000 ? `${String(Number((v / 1000).toFixed(1))).replace('.', ',')} mil` : String(v))
 
 const ESQ = 44, DIR = 10, TOPO = 18, H1 = 150, VAO = 38, H2 = 84, BASE = 20
 const ALTURA = TOPO + H1 + VAO + H2 + BASE

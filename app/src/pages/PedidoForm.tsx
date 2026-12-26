@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Aviso, Busca, Cabecalho, Campo, Folha, Icone, Vazio } from '../components/ui'
+import { Aviso, Busca, Cabecalho, Campo, CampoData, Folha, Icone, Vazio } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { db, mapaPrecos } from '../lib/db'
 import { arred, brl, docFormatado, filtrarProdutos, lerPreco, normalizar, num, precoTxt, uuid } from '../lib/formato'
@@ -201,7 +201,7 @@ export default function PedidoForm() {
             <p className="col-span-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">Troca: tira do estoque, mas não entra no relatório de vendas.</p>
           )}
           <Campo rotulo="Entrega prevista">
-            <input type="date" className="campo" value={p.data_entrega ?? ''} onChange={(e) => set({ data_entrega: e.target.value || null })} />
+            <CampoData className="campo" value={p.data_entrega ?? ''} onChange={(e) => set({ data_entrega: e.target.value || null })} />
           </Campo>
           <div className="col-span-2">
             <span className="rotulo">Isto é um</span>

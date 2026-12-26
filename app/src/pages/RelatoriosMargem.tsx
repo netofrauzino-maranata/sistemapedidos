@@ -1,12 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { GraficoMargem, pct, type Ponto } from '../components/GraficoMargem'
+import { pct } from '../components/grafico'
+import { GraficoMargem, type Ponto } from '../components/GraficoMargem'
 import { db } from '../lib/db'
 import { brl, data, num } from '../lib/formato'
 import { nomeCliente, useEmpresa } from '../lib/hooks'
 import {
-  agrupar, carregarHistorico, chaveTempo, eixoTempo, EPOCAS, epocaDe, itensDe, lerVendas, lucro, margem, periodoAnterior, somaDias, somar,
+  agrupar, carregarHistorico, chaveTempo, eixoTempo, EPOCAS, epocaDe, itensDe, lerVendas, lucro, margem, periodoAnterior, primeiraVenda, somaDias, somar,
   type Agrupamento, type Historico, type Soma,
 } from '../lib/margem'
 import { pdfRelatorio } from '../lib/pdf'
@@ -24,13 +25,14 @@ function useMargem({ ini, fim, vendedor }: Props) {
   const dados = useLiveQuery(async () => {
     if (!hist) return undefined
     const h: Historico = custoHoje ? new Map() : hist
-    const [atual, anterior, prods, clis] = await Promise.all([
-      lerVendas(ini, fim, vendedor), lerVendas(...periodoAnterior(ini, fim), vendedor), db.produtos.toArray(), db.clientes.toArray(),
+    const [aIni, aFim] = periodoAnterior(ini, fim)
+    const [atual, anterior, primeira, prods, clis] = await Promise.all([
+      lerVendas(ini, fim, vendedor), lerVendas(aIni, aFim, vendedor), primeiraVenda(), db.produtos.toArray(), db.clientes.toArray(),
     ])
     const produtos = new Map(prods.map((p) => [p.id, p]))
     const itens = itensDe(atual.vendas, produtos, h)
     return {
-      itens, total: somar(itens), anterior: somar(itensDe(anterior.vendas, produtos, h)),
+      itens, total: somar(itens), anterior: somar(primeira && primeira <= aIni ? itensDe(anterior.vendas, produtos, h) : []),
       trocas: somar(itensDe(atual.trocas, produtos, h)), produtos, clientes: new Map(clis.map((c) => [c.id, c])),
     }
   }, [ini, fim, vendedor, hist, custoHoje])

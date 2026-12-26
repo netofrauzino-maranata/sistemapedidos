@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useOnline } from '../components/Layout'
-import { Aviso, Cabecalho, Campo, Icone } from '../components/ui'
+import { Aviso, Cabecalho, Campo, CampoData, Icone } from '../components/ui'
 import { db } from '../lib/db'
 import { brl, data, dataHora, docFormatado, hojeISO, normalizar, num } from '../lib/formato'
 import { ehCliente, useCondicoes, useFormas } from '../lib/hooks'
@@ -390,8 +390,8 @@ function Pedidos({ online, setMsg }: { online: boolean; setMsg: SetMsg }) {
       <Aviso tipo="info">Selecione as vendas e toque em Enviar: elas chegam no VendasExternas como pedido em aberto, prontas para emitir a nota. O espelho em texto continua disponível.</Aviso>
       <section className="cartao space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="De"><input type="date" className="campo" value={ini} onChange={(e) => setIni(e.target.value)} /></Campo>
-          <Campo rotulo="Até"><input type="date" className="campo" value={fim} onChange={(e) => setFim(e.target.value)} /></Campo>
+          <Campo rotulo="De"><CampoData className="campo" value={ini} onChange={(e) => setIni(e.target.value)} /></Campo>
+          <Campo rotulo="Até"><CampoData className="campo" value={fim} onChange={(e) => setFim(e.target.value)} /></Campo>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={soNovos} onChange={(e) => setSoNovos(e.target.checked)} /> Só os ainda não lançados</label>
         <button className="btn-secundario w-full" disabled={!online || carregando} onClick={() => void buscar()}>{carregando ? 'Buscando...' : 'Buscar vendas'}</button>
