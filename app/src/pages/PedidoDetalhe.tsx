@@ -25,6 +25,7 @@ export default function PedidoDetalhe() {
   const online = useOnline()
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'ok'; texto: string } | null>(null)
   const [mudando, setMudando] = useState(false)
+  const [imprimindo, setImprimindo] = useState(false)
   const [envioVe, setEnvioVe] = useState<EnvioVe | null>(null)
   const [emitindo, setEmitindo] = useState(false)
 
@@ -111,8 +112,10 @@ export default function PedidoDetalhe() {
 
   async function imprimirCupom() {
     const cfg = lerConfig()
+    setImprimindo(true)
     try { await imprimir(await montarCupom(dados!, cfg), cfg) }
     catch (e) { alert('Não foi possível imprimir: ' + (e as Error).message + '\nConfira em Mais > Impressora Bluetooth.') }
+    finally { setImprimindo(false) }
   }
 
   async function duplicar() {
@@ -196,7 +199,7 @@ export default function PedidoDetalhe() {
           <button className="btn-secundario" onClick={() => abrirPdf(pdfPedido({ ...dados, fotos }))}><Icone nome="pdf" /> Ver / imprimir</button>
           <button className="btn-secundario" onClick={whatsapp}><Icone nome="whatsapp" /> WhatsApp</button>
           <button className="btn-secundario" onClick={() => void duplicar()}><Icone nome="mais" /> Duplicar venda</button>
-          <button className="btn-secundario col-span-2" onClick={() => void imprimirCupom()}><Icone nome="impressora" /> Imprimir na térmica</button>
+          <button className="btn-secundario col-span-2" disabled={imprimindo} onClick={() => void imprimirCupom()}><Icone nome="impressora" /> {imprimindo ? 'Imprimindo...' : 'Impressora Bluetooth'}</button>
         </div>
 
         {gestor && (() => {

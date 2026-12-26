@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { db } from '../lib/db'
 import { estadoSync, ouvirSync, sincronizar } from '../lib/sync'
+import { AvisoVersao } from './AvisoVersao'
 import { Icone } from './ui'
 
 export function useEstadoSync() {
@@ -47,6 +48,7 @@ const abas = [
 export function Layout() {
   return (
     <div className="mx-auto min-h-full max-w-3xl pb-nav">
+      <AvisoVersao automatico />
       <Outlet />
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto grid max-w-3xl grid-cols-5">

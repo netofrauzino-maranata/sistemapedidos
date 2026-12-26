@@ -119,6 +119,12 @@ Gestor edita tudo em Produtos > (produto) ou cadastra pelo botão Novo produto. 
 ## Cliente e fornecedor no mesmo cadastro
 `clientes.eh_cliente` / `eh_fornecedor` (pelo menos um). Trigger `tg_clientes_fornecedor` cria/atualiza `fornecedores` com o mesmo id, que é o que a Entrada e o relatório usam. Listas de venda filtram `eh_cliente !== false` (`ehCliente` em `hooks.ts`).
 
+## Impressão térmica
+Três modos em `lib/impressora.ts` (config por celular, localStorage): `direto` (`lib/impressoraDireta.ts`: Web Serial sobre Bluetooth clássico, Chrome 138+ no Android, impressora pareada no celular; não existe em WebView nem no iPhone; `requestPort` precisa do filtro SPP, senão o Chrome não pede a permissão "Dispositivos por perto" e a lista abre vazia), `rawbt` (padrão, app RawBT) e `bluetooth` (BLE). No direto a conexão abre e fecha a cada impressão, para outro celular poder usar a impressora.
+
+## Rodapé do cupom
+`empresa.rodape_cupom` (gestor edita em Mais > Impressora Bluetooth, vale para todos os celulares). Nulo = `rodape_pedido` + "APP MARANATA PEDIDOS"; vazio = sem mensagem. `rodape_pedido` é só do PDF.
+
 ## Integração VendasExternas (emissor fiscal do Neto)
 VendasExternas é da Alkord; API em https://api.alkord.com.br, documentação em docs.alkord.com.br (Postman, abrir no navegador).
 A API documentada cria/atualiza clientes e produtos. **POST /atendimentos existe sem estar documentado** (testado 22/11/2026) e é usado para enviar pedidos em aberto; a nota continua sendo emitida no painel deles. Leituras não documentadas usadas: /meios_pagamento, /condicoes_pagamento, /vendedores. A API recusa item sem estoque lá (erro 130) mesmo com RESERVAR N; venda sem estoque pela API depende de liberação da Alkord.
@@ -129,6 +135,9 @@ A API documentada cria/atualiza clientes e produtos. **POST /atendimentos existe
 
 ## Contas a receber
 `contas_receber` (títulos) + `recebimentos` (baixas), migração `20261206010000`; visão `vw_contas_receber` (saldo = valor - (pago + desconto - juros), situação aberto/vencido/pago/cancelado). Só gestor (RLS). Título nasce do pedido pelo trigger `tg_pedidos_titulos` (`_gerar_titulos_pedido`): status que baixa estoque, forma que conta como venda (Trocas não), uma parcela por prazo de `parcelas_dias`, número `pedido/parcela-total`. Sem baixa, acompanha o pedido (refaz/cancela); com baixa, não mexe mais. Baixa por `baixar_titulo` (parcial, desconto, juros), estorno por `estornar_recebimento`. Tela `pages/ContasReceber.tsx` (`/receber`, Mais > Contas a receber): abas Resumo (`ContasReceberResumo.tsx`: período, emitido x recebido, posição de hoje, a vencer por faixa, mês a mês 12 meses, recebido por forma, PDF), em aberto/vencidos (filtro de vencimento)/recebidos, baixa em lote, título avulso, PDF; resumo no cadastro do cliente. Lê direto do servidor (precisa de internet). Os 59 títulos em aberto do sistema antigo entraram com `origem = 'importado'` (06/12/2026). Teste: `supabase/tests/contas_receber.sql` depois de `fluxo_estoque.sql`.
+
+## Versão nova no celular (PWA)
+`lib/atualizacao.ts` registra o service worker e procura versão nova ao abrir, ao voltar para a tela, ao voltar a internet e a cada 30 min. Com versão nova, `components/AvisoVersao.tsx` recarrega sozinho só no Início (nada digitado lá) e mostra faixa amarela "Atualizar" nas outras telas e no motorista. O catálogo público (`/loja`, `/c/`) não mostra aviso, para o cliente não perder o carrinho. Mais mostra a versão com data e hora (Brasília) da publicação.
 
 ## Dados de clientes
 O repositório é público: nunca coloque aqui planilhas, scripts de importação ou qualquer dado de clientes.

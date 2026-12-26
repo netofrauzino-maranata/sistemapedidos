@@ -58,6 +58,7 @@ export default function Carga() {
   const [ticados, setTicados] = useState<Set<string>>(() => lerTicados(hojeISO()))
   const { perfil } = useAuth()
   const [imprimindo, setImprimindo] = useState(false)
+  const [enviando, setEnviando] = useState(false) // cupom indo para a térmica
   const [relatorio, setRelatorio] = useState<TipoRelatorioCarga>('resumo')
   const [msg, setMsg] = useState('')
   const clientes = useClientesMapa()
@@ -120,13 +121,14 @@ export default function Carga() {
     try {
       if (qual === 'ver') abrirPdf(pdfCarga(relatorio, dados))
       else if (qual === 'pdf') await compartilharPdf(pdfCarga(relatorio, dados), nomeArquivo(), `${dados.titulo} - ${NOME_RELATORIO[relatorio]}`)
-      else if (qual === 'termica') await imprimir(cupomCarga(relatorio, dados, lerConfig()), lerConfig())
+      else if (qual === 'termica') { setEnviando(true); await imprimir(cupomCarga(relatorio, dados, lerConfig()), lerConfig()) }
       else {
         const texto = textoCarga(relatorio, dados)
         if (navigator.share) { try { await navigator.share({ text: texto }); return } catch (e) { if ((e as Error).name === 'AbortError') return } }
         await navigator.clipboard.writeText(texto); setMsg('Texto copiado. Cole no WhatsApp.')
       }
     } catch (e) { setMsg((e as Error).message) }
+    finally { setEnviando(false) }
   }
 
   return (
@@ -277,8 +279,8 @@ export default function Carga() {
           <div className="grid grid-cols-2 gap-2">
             <button className="btn-secundario" onClick={() => void acao('ver')}><Icone nome="pdf" /> Ver PDF</button>
             <button className="btn-secundario" onClick={() => void acao('pdf')}><Icone nome="exportar" /> Enviar PDF</button>
-            <button className="btn-secundario" onClick={() => void acao('termica')}><Icone nome="impressora" /> Térmica</button>
-            <button className="btn-secundario" onClick={() => void acao('texto')}><Icone nome="whatsapp" /> Enviar texto</button>
+            <button className="btn-secundario col-span-2" disabled={enviando} onClick={() => void acao('termica')}><Icone nome="impressora" /> {enviando ? 'Imprimindo...' : 'Impressora Bluetooth'}</button>
+            <button className="btn-secundario col-span-2" onClick={() => void acao('texto')}><Icone nome="whatsapp" /> Enviar texto</button>
           </div>
           {msg && <Aviso tipo={msg.startsWith('Texto') ? 'ok' : 'erro'}>{msg}</Aviso>}
           <p className="text-xs text-stone-500">{t.pedidos} pedido(s) · {t.clientes} cliente(s) · {t.itens} item(ns) · {num(t.volumes)} volume(s)</p>

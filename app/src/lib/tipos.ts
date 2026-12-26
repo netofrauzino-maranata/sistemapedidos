@@ -33,6 +33,7 @@ export interface Empresa {
   codigo_ibge: string | null
   logo_url: string | null
   rodape_pedido: string | null
+  rodape_cupom?: string | null
   atualizado_em: string
 }
 

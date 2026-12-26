@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AvisoVersao } from '../components/AvisoVersao'
 import { CartaoLayout } from '../components/LayoutLoja'
 import { TrocarSenha } from '../components/TrocarSenha'
 import { Aviso, Cabecalho, Folha, Icone, Vazio } from '../components/ui'
@@ -71,6 +72,7 @@ export default function Motorista() {
 
   return (
     <div className="min-h-full bg-fundo pb-8">
+      <AvisoVersao />
       <Cabecalho titulo="Minhas entregas" logo
         acao={<button className="rounded-full p-2 hover:bg-white/10" aria-label="Atualizar" disabled={atualizando} onClick={() => void atualizar()}>
           <Icone nome="sync" className={atualizando ? 'h-5 w-5 animate-spin' : 'h-5 w-5'} />
