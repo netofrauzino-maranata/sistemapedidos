@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useOnline } from '../components/Layout'
-import { Aviso, Cabecalho, Campo, Icone } from '../components/ui'
+import { Aviso, Cabecalho, Campo, CampoPreco, Icone } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { db } from '../lib/db'
 import { brl, data, num, soDigitos, uuid } from '../lib/formato'
@@ -171,9 +171,9 @@ export default function ProdutoForm() {
 
         <section className="cartao grid grid-cols-2 gap-3">
           <h2 className="col-span-2 font-bold">Preço e estoque</h2>
-          <Campo rotulo="Preço de venda (R$) *"><input className="campo" required {...numero('preco_venda')} /></Campo>
-          <Campo rotulo="Preço mínimo (R$)" dica="Vendedor não vende abaixo"><input className="campo" {...numero('preco_minimo', true)} /></Campo>
-          {gestor && <Campo rotulo="Custo (R$)" dica="Atualiza na entrada"><input className="campo" {...numero('preco_custo', true)} /></Campo>}
+          <Campo rotulo="Preço de venda (R$) *"><CampoPreco required disabled={ro} valor={p.preco_venda} onChange={(v) => set({ preco_venda: v ?? 0 })} /></Campo>
+          <Campo rotulo="Preço mínimo (R$)" dica="Vendedor não vende abaixo"><CampoPreco disabled={ro} valor={p.preco_minimo} onChange={(v) => set({ preco_minimo: v })} /></Campo>
+          {gestor && <Campo rotulo="Custo (R$)" dica="Atualiza na entrada"><CampoPreco casas={4} valor={p.preco_custo} onChange={(v) => set({ preco_custo: v })} /></Campo>}
           <Campo rotulo="Estoque mínimo"><input className="campo" {...numero('estoque_minimo')} /></Campo>
           {gestor && p.preco_custo ? <p className="col-span-2 text-xs text-stone-500">Margem: {(((p.preco_venda - p.preco_custo) / p.preco_venda) * 100 || 0).toFixed(1)}%</p> : null}
         </section>

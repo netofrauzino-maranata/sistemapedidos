@@ -1,7 +1,7 @@
 import { DESTAQUES, ordemItemCatalogo } from './catalogo'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { brl, data, dataHora, docFormatado, foneFormatado, num } from './formato'
+import { arred, brl, data, dataHora, docFormatado, foneFormatado, num } from './formato'
 import type { Categoria, Cliente, CondicaoPagamento, Empresa, FormaPagamento, Pedido, Perfil, Produto } from './tipos'
 import { STATUS_LABEL } from './tipos'
 import logoPdf from '../assets/logo-pdf.jpg?inline'
@@ -136,7 +136,7 @@ export function pdfPedido({ pedido: p, cliente: c, vendedor, empresa, condicao, 
 
   // itens (na ordem de digitação)
   const alt = 18
-  const bruto = (i: (typeof p.itens)[number]) => Math.round(i.quantidade * i.preco_unitario * 100) / 100
+  const bruto = (i: (typeof p.itens)[number]) => arred(i.quantidade * i.preco_unitario)
   autoTable(doc, {
     startY: y + 1,
     head: [['', 'Código/Descrição', 'Cód.barras', 'Unid.', 'Qtde.', 'Vlr. unit.', 'Desconto', 'Vlr. total']],
