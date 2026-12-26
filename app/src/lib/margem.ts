@@ -23,15 +23,15 @@ export function montarHistorico(linhas: CustoHist[]): Historico {
   return m
 }
 
-// Custo que valia na data da venda. Sem histórico, usa o custo do cadastro.
+// Custo médio que valia na data da venda. Sem histórico, usa o custo do cadastro.
 export function custoEm(hist: Historico, p: Produto | undefined, quando: string): number | null {
   const h = p && hist.get(p.id)
   const t = Date.parse(quando)
   const c = h?.length ? (h.find((x) => x.desde <= t) ?? h[h.length - 1]).custo : Number(p?.preco_custo ?? 0)
-  return c > 0 ? c : null
+  return h?.length || c > 0 ? c : null // médio zero existe: estoque só de bonificação
 }
 
-// Histórico de custo (só o gestor lê). Sem internet usa a última cópia; se a tabela ainda não existe no banco, segue sem histórico.
+// Histórico do custo médio (só o gestor lê). Sem internet usa a última cópia; se a tabela ainda não existe no banco, segue sem histórico.
 export async function carregarHistorico(): Promise<Historico> {
   const linhas: CustoHist[] = []
   for (let de = 0; ; de += 1000) {

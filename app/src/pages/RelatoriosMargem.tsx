@@ -34,7 +34,7 @@ function useMargem({ ini, fim, vendedor }: Props) {
       trocas: somar(itensDe(atual.trocas, produtos, h)), produtos, clientes: new Map(clis.map((c) => [c.id, c])),
     }
   }, [ini, fim, vendedor, hist, custoHoje])
-  return { dados, custoHoje, setCustoHoje, mudouCusto: [...(hist?.values() ?? [])].some((v) => v.length > 1) }
+  return { dados, custoHoje, setCustoHoje, mudouCusto: [...(hist ?? [])].some(([id, v]) => v.some((x) => x.custo !== Number(dados?.produtos.get(id)?.preco_custo ?? x.custo))) }
 }
 
 function Escolha<T extends string>({ valor, opcoes, on }: { valor: T; opcoes: (readonly [T, string])[]; on: (v: T) => void }) {
@@ -106,7 +106,7 @@ export function RelMargem(p: Props) {
     linhas: linhaTempo.map((x) => [x.completo, String(x.soma!.pedidos), brl(x.soma!.venda), brl(x.soma!.custo), brl(lucro(x.soma!)), pct(margem(x.soma!))]),
     direita: [1, 2, 3, 4, 5], larguras: { 1: 16, 2: 28, 3: 28, 4: 28, 5: 18 },
     totais: [['Vendido', brl(total.venda)], ['Custo', brl(total.custo)], ['Lucro bruto', brl(lucro(total))], ['Margem', pct(m)]],
-    nota: 'Margem = lucro dividido pela venda. Venda já com os descontos e sem frete. Trocas, orçamentos e cancelados não entram. Lucro bruto: ainda não desconta despesas e impostos.'
+    nota: 'Margem = lucro dividido pela venda. Custo médio da data da venda. Venda já com os descontos e sem frete. Trocas, orçamentos e cancelados não entram. Lucro bruto: ainda não desconta despesas e impostos.'
       + (total.semCusto > 0 ? ` ${brl(total.semCusto)} vendidos sem custo cadastrado ficaram fora da margem.` : ''),
   })
 
@@ -193,9 +193,9 @@ export function RelMargem(p: Props) {
       {trocas.pedidos > 0 && (
         <p className="cartao text-sm">Trocas no período: <b>{trocas.pedidos}</b>, com {brl(trocas.custo)} de custo. Não entram na margem acima; descontando esse custo, ela seria <b>{pct(((lucro(total) - trocas.custo) / (total.venda - total.semCusto)) * 100)}</b>.</p>
       )}
-      {mudouCusto && <label className="flex items-center gap-2 px-1 text-sm"><input type="checkbox" checked={custoHoje} onChange={(e) => setCustoHoje(e.target.checked)} /> Calcular com o custo de hoje (e não o da data da venda)</label>}
+      {mudouCusto && <label className="flex items-center gap-2 px-1 text-sm"><input type="checkbox" checked={custoHoje} onChange={(e) => setCustoHoje(e.target.checked)} /> Calcular com o último custo do cadastro, em vez do custo médio da data da venda</label>}
       <BotoesPdf gerar={gerar} arquivo={`margem-${p.ini}-a-${p.fim}.pdf`} />
-      <p className="text-center text-xs text-stone-500">Lucro bruto: venda (com desconto, sem frete) menos o custo da mercadoria. Despesas e impostos não entram.</p>
+      <p className="text-center text-xs text-stone-500">Lucro bruto: venda (com desconto, sem frete) menos o custo médio da mercadoria na data da venda. Despesas e impostos não entram.</p>
     </div>
   )
 }
