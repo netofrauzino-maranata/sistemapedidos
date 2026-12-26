@@ -279,8 +279,8 @@ export default function Carga() {
           <div className="grid grid-cols-2 gap-2">
             <button className="btn-secundario" onClick={() => void acao('ver')}><Icone nome="pdf" /> Ver PDF</button>
             <button className="btn-secundario" onClick={() => void acao('pdf')}><Icone nome="exportar" /> Enviar PDF</button>
-            <button className="btn-secundario" disabled={enviando} onClick={() => void acao('termica')}><Icone nome="impressora" /> {enviando ? 'Imprimindo...' : 'Térmica'}</button>
-            <button className="btn-secundario" onClick={() => void acao('texto')}><Icone nome="whatsapp" /> Enviar texto</button>
+            <button className="btn-secundario col-span-2" disabled={enviando} onClick={() => void acao('termica')}><Icone nome="impressora" /> {enviando ? 'Imprimindo...' : 'Impressora Bluetooth'}</button>
+            <button className="btn-secundario col-span-2" onClick={() => void acao('texto')}><Icone nome="whatsapp" /> Enviar texto</button>
           </div>
           {msg && <Aviso tipo={msg.startsWith('Texto') ? 'ok' : 'erro'}>{msg}</Aviso>}
           <p className="text-xs text-stone-500">{t.pedidos} pedido(s) · {t.clientes} cliente(s) · {t.itens} item(ns) · {num(t.volumes)} volume(s)</p>

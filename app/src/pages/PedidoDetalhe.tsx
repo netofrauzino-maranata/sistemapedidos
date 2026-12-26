@@ -199,7 +199,7 @@ export default function PedidoDetalhe() {
           <button className="btn-secundario" onClick={() => abrirPdf(pdfPedido({ ...dados, fotos }))}><Icone nome="pdf" /> Ver / imprimir</button>
           <button className="btn-secundario" onClick={whatsapp}><Icone nome="whatsapp" /> WhatsApp</button>
           <button className="btn-secundario" onClick={() => void duplicar()}><Icone nome="mais" /> Duplicar venda</button>
-          <button className="btn-secundario col-span-2" disabled={imprimindo} onClick={() => void imprimirCupom()}><Icone nome="impressora" /> {imprimindo ? 'Imprimindo...' : 'Imprimir na térmica'}</button>
+          <button className="btn-secundario col-span-2" disabled={imprimindo} onClick={() => void imprimirCupom()}><Icone nome="impressora" /> {imprimindo ? 'Imprimindo...' : 'Impressora Bluetooth'}</button>
         </div>
 
         {gestor && (() => {
