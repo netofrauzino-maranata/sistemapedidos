@@ -198,6 +198,7 @@ export default function ProdutoForm() {
           <section className="cartao space-y-2 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={p.controla_validade} onChange={(e) => set({ controla_validade: e.target.checked })} /> Controla lote e validade</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={p.mostrar_catalogo} onChange={(e) => set({ mostrar_catalogo: e.target.checked })} /> Aparece no catálogo</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!p.destaque} onChange={(e) => set({ destaque: e.target.checked })} /> Destaque no catálogo (aparece no topo)</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={p.ativo} onChange={(e) => set({ ativo: e.target.checked })} /> Produto ativo</label>
           </section>
         )}
