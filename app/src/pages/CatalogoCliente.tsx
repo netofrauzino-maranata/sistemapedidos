@@ -15,8 +15,9 @@ interface DadosCat { cliente: string | null; empresa: { nome: string; telefone: 
 const OUTROS = 'Outros'
 
 // Grade sem buracos: no celular são 2 colunas, então se a categoria tem número ímpar de itens
-// o último ocupa a linha inteira, deitado (foto à esquerda). Em tela maior são 3 colunas
-// (grade de 6): sobrando 1 item ele ocupa a linha inteira; sobrando 2, cada um ocupa metade.
+// o último ocupa a linha inteira. Em tela maior são 3 colunas (grade de 6): sobrando 1 item
+// ele ocupa a linha inteira; sobrando 2, cada um ocupa metade. O cartão largo continua em pé
+// (foto em cima), com a foto na mesma altura das outras e o fundo preenchido pela própria foto.
 // Classes escritas por inteiro para o Tailwind encontrar.
 function formatoCartao(i: number, n: number) {
   const largoCel = n % 2 === 1 && i === n - 1
@@ -24,10 +25,13 @@ function formatoCartao(i: number, n: number) {
   const largoTela = resto === 1 && i === n - 1
   const metadeTela = resto === 2 && i >= n - 2
   const cartao = [
-    largoCel ? 'col-span-2 flex-row' : 'col-span-1 flex-col',
-    largoTela ? 'sm:col-span-6 sm:flex-row' : metadeTela ? 'sm:col-span-3 sm:flex-col' : 'sm:col-span-2 sm:flex-col',
+    largoCel ? 'col-span-2' : 'col-span-1',
+    largoTela ? 'sm:col-span-6' : metadeTela ? 'sm:col-span-3' : 'sm:col-span-2',
   ].join(' ')
-  const foto = [largoCel ? 'w-1/2' : 'w-full', largoTela ? 'sm:w-1/3' : 'sm:w-full'].join(' ')
+  const foto = [
+    largoCel ? 'aspect-[2/1]' : 'aspect-square',
+    largoTela ? 'sm:aspect-[3/1]' : metadeTela ? 'sm:aspect-[3/2]' : 'sm:aspect-square',
+  ].join(' ')
   return { cartao, foto }
 }
 
@@ -158,9 +162,10 @@ export default function CatalogoCliente() {
                 const f = formatoCartao(i, g.ps.length)
                 const qtd = carrinho[p.id] ?? 0
                 return (
-                  <article key={p.id} className={`${f.cartao} flex overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ` + (qtd ? 'ring-2 ring-marca-500' : 'ring-stone-200')}>
-                    <div className={`${f.foto} flex aspect-square shrink-0 items-center justify-center self-center bg-white`}>
-                      {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt={p.nome} loading="lazy" className="h-full w-full object-contain" />
+                  <article key={p.id} className={`${f.cartao} flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ` + (qtd ? 'ring-2 ring-marca-500' : 'ring-stone-200')}>
+                    <div className={`${f.foto} relative flex w-full items-center justify-center overflow-hidden bg-white`}>
+                      {fotoDoProduto(p) && <img src={fotoDoProduto(p)!} alt="" aria-hidden loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />}
+                      {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt={p.nome} loading="lazy" className="relative h-full w-full object-contain" />
                         : <img src="/logo.png" alt="" className="w-2/3 opacity-20" />}
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
