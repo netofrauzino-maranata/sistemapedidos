@@ -1,16 +1,23 @@
 import { useState, type ReactNode } from 'react'
 import { Aviso, Cabecalho, Campo, Icone } from '../components/ui'
-import { cupomTeste, imprimir, lerConfig, salvarConfig, type ConfigImpressora } from '../lib/impressora'
+import { useAuth } from '../lib/auth'
+import { db } from '../lib/db'
+import { useEmpresa } from '../lib/hooks'
+import { cupomTeste, imprimir, lerConfig, rodapeCupom, salvarConfig, type ConfigImpressora } from '../lib/impressora'
+import { supabase } from '../lib/supabase'
+import type { Empresa } from '../lib/tipos'
 
 // Configuração da impressora térmica Bluetooth (fica salva só neste celular).
 export default function Impressora() {
+  const { gestor } = useAuth()
+  const empresa = useEmpresa()
   const [c, setC] = useState<ConfigImpressora>(lerConfig())
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
   const set = (p: Partial<ConfigImpressora>) => { const n = { ...c, ...p }; setC(n); salvarConfig(n) }
 
   async function testar() {
     setMsg(null)
-    try { await imprimir(await cupomTeste(c), c); if (c.modo === 'bluetooth') setMsg({ tipo: 'ok', texto: 'Teste enviado.' }) }
+    try { await imprimir(await cupomTeste(c, empresa), c); if (c.modo === 'bluetooth') setMsg({ tipo: 'ok', texto: 'Teste enviado.' }) }
     catch (e) { setMsg({ tipo: 'erro', texto: (e as Error).message }) }
   }
 
@@ -60,11 +67,6 @@ export default function Impressora() {
               </Campo>
             </div>
           </>}
-          <div className="py-2.5">
-            <Campo rotulo="Rodapé só da térmica (opcional)">
-              <input className="campo" placeholder="Em branco: usa o rodapé de Mais > Dados da empresa" value={c.rodape} onChange={(e) => set({ rodape: e.target.value })} />
-            </Campo>
-          </div>
           <Linha rotulo="Avançar linhas após imprimir">
             <input className="campo w-20 text-center" inputMode="numeric" value={c.avancar} onChange={(e) => set({ avancar: Math.min(15, Number(e.target.value) || 0) })} />
           </Linha>
@@ -73,11 +75,41 @@ export default function Impressora() {
           </Linha>
         </section>
 
+        {gestor && empresa && <MensagemCupom empresa={empresa} cfg={c} />}
+
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
         <button className="btn-primario w-full" onClick={() => void testar()}><Icone nome="impressora" /> Teste de impressão</button>
-        <p className="text-center text-xs text-stone-500">Essas opções ficam salvas só neste celular.</p>
+        <p className="text-center text-xs text-stone-500">As opções da impressora ficam salvas só neste celular.</p>
       </main>
     </>
+  )
+}
+
+// Mensagem do fim do cupom: fica no banco e vale para todos os celulares. Só o gestor altera.
+function MensagemCupom({ empresa, cfg }: { empresa: Empresa; cfg: ConfigImpressora }) {
+  const [texto, setTexto] = useState(() => rodapeCupom(empresa, cfg))
+  const [salvando, setSalvando] = useState(false)
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+
+  async function salvar() {
+    setMsg(null)
+    if (!navigator.onLine) return setMsg({ tipo: 'erro', texto: 'Sem internet. Conecte para salvar a mensagem.' })
+    setSalvando(true)
+    const { data, error } = await supabase.from('empresa').update({ rodape_cupom: texto.trimEnd() }).eq('id', 1).select().single()
+    setSalvando(false)
+    if (error) return setMsg({ tipo: 'erro', texto: error.message })
+    await db.empresa.put(data as Empresa)
+    setMsg({ tipo: 'ok', texto: 'Mensagem salva. Os outros celulares recebem ao sincronizar.' })
+  }
+
+  return (
+    <section className="cartao space-y-3">
+      <Campo rotulo="Mensagem no fim do cupom" dica="Cada linha sai como você digitar, centralizada. Em branco: não imprime mensagem.">
+        <textarea className="campo" rows={4} value={texto} onChange={(e) => { setTexto(e.target.value); setMsg(null) }} />
+      </Campo>
+      {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+      <button type="button" className="btn-secundario w-full" disabled={salvando} onClick={() => void salvar()}><Icone nome="ok" /> {salvando ? 'Salvando...' : 'Salvar mensagem'}</button>
+    </section>
   )
 }
 

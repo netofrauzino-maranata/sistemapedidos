@@ -67,6 +67,11 @@ class Cupom {
     if (l.trim()) this.linha(l.trim())
     return this
   }
+  // mantém as linhas como foram digitadas, quebrando só a que não couber
+  paragrafos(s: string) {
+    for (const l of s.trimEnd().split('\n')) { if (l.trim()) this.quebrado(l); else this.linha() }
+    return this
+  }
   qr(conteudo: string) {
     const d = Array.from(new TextEncoder().encode(conteudo))
     const n = d.length + 3
@@ -124,7 +129,13 @@ export interface DadosCupom {
   tabela?: string | null
 }
 
-const reais = (v: number) => Number(v ?? 0).toFixed(2).replace('.', ',')
+const reais = (v: number) => Number(v ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) // 1.443,00
+
+// Mensagem do fim do cupom. O gestor edita em Mais > Impressora Bluetooth e vale para todos os celulares.
+// Enquanto ele não editar: rodapé antigo (deste celular ou o do PDF) + nome do app.
+export function rodapeCupom(e: Empresa | null | undefined, cfg: ConfigImpressora) {
+  return e?.rodape_cupom ?? [cfg.rodape || e?.rodape_pedido, 'APP MARANATA PEDIDOS'].filter(Boolean).join('\n')
+}
 const qtdTxt = (v: number) => String(Number(v)).replace('.', ',')
 
 export async function montarCupom(d: DadosCupom, cfg: ConfigImpressora): Promise<Uint8Array> {
@@ -183,11 +194,10 @@ export async function montarCupom(d: DadosCupom, cfg: ConfigImpressora): Promise
   if (troca) { c.linha(); c.centro().negrito().linha('*** TROCA - NAO E VENDA ***').negrito(false).centro(false) }
 
   // ----- rodapé (PIX) -----
-  const rodape = cfg.rodape || e?.rodape_pedido
+  const rodape = rodapeCupom(e, cfg)
   c.linha(); c.linha()
   c.centro()
-  if (rodape) c.quebrado(rodape)
-  c.linha('APP MARANATA PEDIDOS')
+  if (rodape.trim()) c.paragrafos(rodape)
   c.centro(false)
   if (cfg.qr && !cfg.qrTopo && cfg.qrTexto) { c.linha(); c.qr(cfg.qrTexto) }
   for (let k = 0; k < Math.max(0, cfg.avancar); k++) c.linha()
@@ -199,13 +209,14 @@ export async function montarCupom(d: DadosCupom, cfg: ConfigImpressora): Promise
   return tudo
 }
 
-export async function cupomTeste(cfg: ConfigImpressora) {
+export async function cupomTeste(cfg: ConfigImpressora, empresa?: Empresa | null) {
   const c = new Cupom(cfg.largura === 58 ? 32 : 48)
   if (cfg.logo) { try { c.imagem(await logoMonocromatico(cfg.largura === 58 ? 384 : 576)) } catch { /* sem logo */ } }
   c.centro().negrito().linha('TESTE DE IMPRESSAO').negrito(false).linha('Maranata Pedidos').centro(false).separador()
   c.par('Bobina', `${cfg.largura} mm`).par('Colunas', String(cfg.largura === 58 ? 32 : 48))
   if (cfg.qr && cfg.qrTexto) c.qr(cfg.qrTexto)
-  if (cfg.rodape) c.centro().quebrado(cfg.rodape).centro(false)
+  const rodape = rodapeCupom(empresa, cfg)
+  if (rodape.trim()) c.linha().centro().paragrafos(rodape).centro(false)
   for (let k = 0; k < cfg.avancar; k++) c.linha()
   return c.bytes()
 }

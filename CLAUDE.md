@@ -119,6 +119,9 @@ Gestor edita tudo em Produtos > (produto) ou cadastra pelo botão Novo produto. 
 ## Cliente e fornecedor no mesmo cadastro
 `clientes.eh_cliente` / `eh_fornecedor` (pelo menos um). Trigger `tg_clientes_fornecedor` cria/atualiza `fornecedores` com o mesmo id, que é o que a Entrada e o relatório usam. Listas de venda filtram `eh_cliente !== false` (`ehCliente` em `hooks.ts`).
 
+## Rodapé do cupom
+`empresa.rodape_cupom` (gestor edita em Mais > Impressora Bluetooth, vale para todos os celulares). Nulo = `rodape_pedido` + "APP MARANATA PEDIDOS"; vazio = sem mensagem. `rodape_pedido` é só do PDF.
+
 ## Integração VendasExternas (emissor fiscal do Neto)
 VendasExternas é da Alkord; API em https://api.alkord.com.br, documentação em docs.alkord.com.br (Postman, abrir no navegador).
 A API documentada cria/atualiza clientes e produtos. **POST /atendimentos existe sem estar documentado** (testado 22/11/2026) e é usado para enviar pedidos em aberto; a nota continua sendo emitida no painel deles. Leituras não documentadas usadas: /meios_pagamento, /condicoes_pagamento, /vendedores. A API recusa item sem estoque lá (erro 130) mesmo com RESERVAR N; venda sem estoque pela API depende de liberação da Alkord.
