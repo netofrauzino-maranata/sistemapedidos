@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Aviso, Busca, Cabecalho, Icone, Vazio } from '../components/ui'
 import { db } from '../lib/db'
-import { brl, normalizar } from '../lib/formato'
+import { brl, lerPreco, normalizar, precoTxt } from '../lib/formato'
 import { supabase } from '../lib/supabase'
 import type { TabelaPreco, TabelaPrecoItem } from '../lib/tipos'
 
@@ -84,7 +84,7 @@ function EditarTabela({ id }: { id: string }) {
   async function gravar(produtoId: string, valor: string) {
     setErro('')
     const atual = itens.get(produtoId)
-    const preco = valor.trim() ? Number(valor.replace(',', '.')) : null
+    const preco = lerPreco(valor)
     if (preco !== null && (isNaN(preco) || preco < 0)) return setErro('Preço inválido.')
     if (preco === null && (!atual || !atual.ativo)) return
     if (preco !== null && atual?.ativo && Number(atual.preco) === preco) return
@@ -117,7 +117,7 @@ function EditarTabela({ id }: { id: string }) {
         <ul className="cartao divide-y divide-stone-100 p-0">
           {produtos.map((p) => {
             const it = itens.get(p.id)
-            const especial = it?.ativo ? String(it.preco) : ''
+            const especial = it?.ativo ? precoTxt(it.preco) : ''
             return (
               <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
@@ -126,7 +126,11 @@ function EditarTabela({ id }: { id: string }) {
                 </div>
                 <input key={especial} className={'campo w-28 text-right ' + (especial ? 'border-marca-500 font-bold text-marca-700' : '')}
                   inputMode="decimal" placeholder="normal" defaultValue={especial} disabled={salvando === p.id}
-                  onBlur={(e) => void gravar(p.id, e.target.value)} />
+                  onBlur={(e) => {
+                    const v = lerPreco(e.target.value)
+                    if (!Number.isNaN(v)) e.target.value = precoTxt(v)
+                    void gravar(p.id, e.target.value)
+                  }} />
               </li>
             )
           })}

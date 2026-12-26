@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { lerPreco, precoTxt } from '../lib/formato'
 
 export function Campo({ rotulo, children, dica, className = '' }: { rotulo: string; children: ReactNode; dica?: string; className?: string }) {
   return (
@@ -8,6 +9,22 @@ export function Campo({ rotulo, children, dica, className = '' }: { rotulo: stri
       {children}
       {dica && <span className="mt-1 block text-xs text-stone-500">{dica}</span>}
     </label>
+  )
+}
+
+// Campo de preço: mostra sempre os centavos (6,50). Aceita vírgula ou ponto; ao sair do campo completa as casas.
+export function CampoPreco({ valor, onChange, disabled, required, casas = 2 }: {
+  valor: number | null | undefined; onChange: (v: number | null) => void; disabled?: boolean; required?: boolean; casas?: number
+}) {
+  const [texto, setTexto] = useState(precoTxt(valor))
+  return (
+    <input className="campo" inputMode="decimal" disabled={disabled} required={required} value={texto} onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        setTexto(e.target.value)
+        const v = lerPreco(e.target.value, casas)
+        if (!Number.isNaN(v)) onChange(v)
+      }}
+      onBlur={() => { if (texto.trim()) setTexto(precoTxt(valor)) }} />
   )
 }
 

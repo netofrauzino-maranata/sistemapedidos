@@ -1,6 +1,7 @@
+import { DESTAQUES, ordemItemCatalogo } from './catalogo'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { brl, data, dataHora, docFormatado, foneFormatado, num } from './formato'
+import { arred, brl, data, dataHora, docFormatado, foneFormatado, num } from './formato'
 import type { Categoria, Cliente, CondicaoPagamento, Empresa, FormaPagamento, Pedido, Perfil, Produto } from './tipos'
 import { STATUS_LABEL } from './tipos'
 import logoPdf from '../assets/logo-pdf.jpg?inline'
@@ -135,7 +136,7 @@ export function pdfPedido({ pedido: p, cliente: c, vendedor, empresa, condicao, 
 
   // itens (na ordem de digitação)
   const alt = 18
-  const bruto = (i: (typeof p.itens)[number]) => Math.round(i.quantidade * i.preco_unitario * 100) / 100
+  const bruto = (i: (typeof p.itens)[number]) => arred(i.quantidade * i.preco_unitario)
   autoTable(doc, {
     startY: y + 1,
     head: [['', 'Código/Descrição', 'Cód.barras', 'Unid.', 'Qtde.', 'Vlr. unit.', 'Desconto', 'Vlr. total']],
@@ -245,6 +246,10 @@ export function pdfCatalogo({ produtos, categorias, empresa, mostrarPreco, titul
   }
   const posCat = new Map(categorias.map((c) => [c.nome, c.ordem ?? 0]))
   const ordem = [...grupos.keys()].sort((a, b) => (a === 'Outros' ? 1 : b === 'Outros' ? -1 : (posCat.get(a) ?? 0) - (posCat.get(b) ?? 0) || a.localeCompare(b)))
+  for (const ps of grupos.values()) ps.sort(ordemItemCatalogo)
+  // Destaques (marcados em Editar catálogo) abrem o catálogo e continuam na categoria deles
+  const destaques = produtos.filter((p) => p.destaque).sort(ordemItemCatalogo)
+  if (destaques.length && !grupos.has(DESTAQUES)) { grupos.set(DESTAQUES, destaques); ordem.unshift(DESTAQUES) }
 
   // grade de cartões: 3 colunas
   const col = 3, gap = 4, mx = 10
@@ -259,7 +264,7 @@ export function pdfCatalogo({ produtos, categorias, empresa, mostrarPreco, titul
     doc.text(cat.toUpperCase(), mx + 4, y + 4.6)
     doc.setTextColor(40, 40, 40)
     y += 9
-    const itens = grupos.get(cat)!.sort((a, b) => a.nome.localeCompare(b.nome))
+    const itens = grupos.get(cat)!
     itens.forEach((p, i) => {
       const c = i % col
       if (c === 0 && i > 0) y += ch + gap

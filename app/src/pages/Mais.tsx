@@ -16,6 +16,7 @@ export default function Mais() {
     ['/estoque/entradas', 'Histórico de entradas', 'livro', true],
     ['/catalogo-pedidos', 'Catálogo online (link e pedidos)', 'pedido', false],
     ['/catalogo', 'Catálogo em PDF', 'livro', false],
+    ['/config/catalogo', 'Editar catálogo (ordem, destaques)', 'editar', true],
     ['/config/impressora', 'Impressora Bluetooth', 'impressora', false],
     ['/relatorios', 'Relatórios', 'grafico', false],
     // A nota sai pelo botão Emitir NF dentro do pedido. Aqui ficam a configuração

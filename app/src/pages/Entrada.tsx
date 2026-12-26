@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useOnline } from '../components/Layout'
 import { Aviso, Busca, Cabecalho, Campo, Folha, Icone } from '../components/ui'
 import { db } from '../lib/db'
-import { arred, brl, hojeISO, normalizar, num, uuid } from '../lib/formato'
+import { arred, brl, hojeISO, lerPreco, normalizar, num, precoTxt, uuid } from '../lib/formato'
 import { supabase } from '../lib/supabase'
 import { sincronizar } from '../lib/sync'
 import type { Fornecedor, Produto } from '../lib/tipos'
@@ -48,12 +48,13 @@ export default function Entrada() {
   }, [q]) ?? []
 
   function adicionar(p: Produto) {
-    setItens((x) => [...x, { chave: uuid(), produto: p, lote: '', data_validade: '', data_fabricacao: '', quantidade: '', custo_unitario: p.preco_custo ? String(p.preco_custo) : '' }])
+    setItens((x) => [...x, { chave: uuid(), produto: p, lote: '', data_validade: '', data_fabricacao: '', quantidade: '', custo_unitario: p.preco_custo ? precoTxt(p.preco_custo) : '' }])
     setEscolher(false); setQ('')
   }
   const atualizar = (chave: string, parcial: Partial<ItemEntrada>) => setItens((x) => x.map((i) => (i.chave === chave ? { ...i, ...parcial } : i)))
   const n = (s: string) => Number(s.replace(',', '.')) || 0
-  const total = arred(itens.reduce((s, i) => s + n(i.quantidade) * n(i.custo_unitario), 0))
+  const custo = (i: ItemEntrada) => lerPreco(i.custo_unitario, 4) || 0
+  const total = arred(itens.reduce((s, i) => s + arred(n(i.quantidade) * custo(i)), 0))
 
   async function criarFornecedor() {
     if (!novoForn.trim()) return
@@ -68,6 +69,7 @@ export default function Entrada() {
     if (!itens.length) return setMsg({ tipo: 'erro', texto: 'Adicione os produtos da entrada.' })
     for (const i of itens) {
       if (n(i.quantidade) <= 0) return setMsg({ tipo: 'erro', texto: `Informe a quantidade de ${i.produto.nome}.` })
+      if (Number.isNaN(lerPreco(i.custo_unitario, 4))) return setMsg({ tipo: 'erro', texto: `Confira o custo de ${i.produto.nome}.` })
     }
     setEnviando(true)
     const { error } = await supabase.rpc('registrar_entrada', {
@@ -76,7 +78,7 @@ export default function Entrada() {
         itens: itens.map((i) => ({
           produto_id: i.produto.id, lote: i.lote.trim() || (i.data_validade ? 'VAL-' + i.data_validade : 'SEM-LOTE'),
           data_validade: i.data_validade || null, data_fabricacao: i.data_fabricacao || null,
-          quantidade: n(i.quantidade), custo_unitario: i.custo_unitario ? n(i.custo_unitario) : null,
+          quantidade: n(i.quantidade), custo_unitario: lerPreco(i.custo_unitario, 4),
         })),
       },
     })
@@ -120,10 +122,11 @@ export default function Entrada() {
               <button className="text-stone-400 hover:text-red-600" onClick={() => setItens((x) => x.filter((y) => y.chave !== i.chave))} aria-label="Remover"><Icone nome="fechar" /></button>
             </div>
             <Campo rotulo="Quantidade *"><input className="campo" inputMode="decimal" value={i.quantidade} onChange={(e) => atualizar(i.chave, { quantidade: e.target.value })} /></Campo>
-            <Campo rotulo="Custo unitário"><input className="campo" inputMode="decimal" value={i.custo_unitario} onChange={(e) => atualizar(i.chave, { custo_unitario: e.target.value })} /></Campo>
+            <Campo rotulo="Custo unitário"><input className="campo" inputMode="decimal" value={i.custo_unitario} onChange={(e) => atualizar(i.chave, { custo_unitario: e.target.value })}
+              onBlur={() => { const v = lerPreco(i.custo_unitario, 4); if (!Number.isNaN(v)) atualizar(i.chave, { custo_unitario: precoTxt(v) }) }} /></Campo>
             <Campo rotulo="Lote"><input className="campo" value={i.lote} onChange={(e) => atualizar(i.chave, { lote: e.target.value })} placeholder="Nº do lote" /></Campo>
             <Campo rotulo="Validade (opcional)"><input type="date" className="campo" value={i.data_validade} onChange={(e) => atualizar(i.chave, { data_validade: e.target.value })} /></Campo>
-            <p className="col-span-2 text-right text-sm text-stone-500">Subtotal {brl(n(i.quantidade) * n(i.custo_unitario))}</p>
+            <p className="col-span-2 text-right text-sm text-stone-500">Subtotal {brl(arred(n(i.quantidade) * custo(i)))}</p>
           </section>
         ))}
 

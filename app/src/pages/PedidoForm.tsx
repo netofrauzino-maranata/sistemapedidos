@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Aviso, Busca, Cabecalho, Campo, Folha, Icone, Vazio } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { db, mapaPrecos } from '../lib/db'
-import { arred, brl, docFormatado, filtrarProdutos, normalizar, num, uuid } from '../lib/formato'
+import { arred, brl, docFormatado, filtrarProdutos, lerPreco, normalizar, num, precoTxt, uuid } from '../lib/formato'
 import { nomeCliente, useCondicoes, useEstoqueMapa, useFormas } from '../lib/hooks'
 import { CHAVE_COPIA, CHAVE_RASCUNHO, CHAVE_SOLICITACAO } from '../lib/repetir'
 import { supabase } from '../lib/supabase'
@@ -339,17 +339,18 @@ function EditarItem({ item, gestor, saldo, onFechar, onSalvar }: {
 }) {
   const produto = useLiveQuery(() => db.produtos.get(item.produto_id), [item.produto_id])
   const [qtd, setQtd] = useState(String(item.quantidade))
-  const [preco, setPreco] = useState(String(item.preco_unitario))
+  const [preco, setPreco] = useState(precoTxt(item.preco_unitario))
   const [desc, setDesc] = useState(item.desconto || 0)
   const [descPct, setDescPct] = useState(false)
   const q = Number(qtd.replace(',', '.')) || 0
-  const pr = Number(preco.replace(',', '.')) || 0
+  const precoLido = lerPreco(preco, 4)
+  const pr = precoLido || 0
   const d = descPct ? arred(q * pr * desc / 100) : desc
   const totalItem = arred(q * pr - d)
   const minimo = produto?.preco_minimo ?? null
   const precoEfetivo = q ? (q * pr - d) / q : pr
   const abaixoMinimo = minimo !== null && precoEfetivo < minimo - 0.001
-  const bloqueado = q <= 0 || totalItem < 0 || (abaixoMinimo && !gestor)
+  const bloqueado = Number.isNaN(precoLido) || q <= 0 || totalItem < 0 || (abaixoMinimo && !gestor)
 
   return (
     <Folha aberta onFechar={onFechar} titulo={item.produto_nome ?? 'Item'}>
@@ -363,7 +364,8 @@ function EditarItem({ item, gestor, saldo, onFechar, onSalvar }: {
           </div>
         </Campo>
         <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Preço unitário"><input className="campo" inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} /></Campo>
+          <Campo rotulo="Preço unitário"><input className="campo" inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)}
+            onBlur={() => { if (precoLido !== null && !Number.isNaN(precoLido)) setPreco(precoTxt(precoLido)) }} /></Campo>
           <Campo rotulo="Desconto no item">
             <CampoDesconto pct={descPct} valor={desc} onChange={(pct, v) => { setDescPct(pct); setDesc(v) }} />
             {descPct && d > 0 && <span className="mt-1 block text-xs text-stone-500">= {brl(d)}</span>}
