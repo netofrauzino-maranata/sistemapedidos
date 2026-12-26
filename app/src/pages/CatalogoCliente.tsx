@@ -3,15 +3,37 @@ import { useParams } from 'react-router-dom'
 import { brl, normalizar, num } from '../lib/formato'
 import { supabase } from '../lib/supabase'
 import { fotoDoProduto } from '../lib/fotos'
+import { DESTAQUES } from '../lib/catalogo'
 
 // Catálogo online do cliente (página pública, sem login).
 // O link é único de cada cliente: já mostra o preço da tabela dele.
 // O cliente escolhe as quantidades e envia; chega para a Maranata aprovar.
 
-interface ProdutoCat { id: string; codigo: string; nome: string; unidade: string; qtd_embalagem: number; marca: string | null; descricao?: string | null; foto_url: string | null; categoria: string | null; preco: number }
+interface ProdutoCat { id: string; codigo: string; nome: string; unidade: string; qtd_embalagem: number; marca: string | null; descricao?: string | null; foto_url: string | null; categoria: string | null; destaque?: boolean; preco: number }
 interface DadosCat { cliente: string | null; empresa: { nome: string; telefone: string | null; whatsapp: string | null } | null; produtos: ProdutoCat[] }
 
 const OUTROS = 'Outros'
+
+// Grade sem buracos: no celular são 2 colunas, então se a categoria tem número ímpar de itens
+// o último ocupa a linha inteira. Em tela maior são 3 colunas (grade de 6): sobrando 1 item
+// ele ocupa a linha inteira; sobrando 2, cada um ocupa metade. O cartão largo continua em pé
+// (foto em cima), com a foto na mesma altura das outras e o fundo preenchido pela própria foto.
+// Classes escritas por inteiro para o Tailwind encontrar.
+function formatoCartao(i: number, n: number) {
+  const largoCel = n % 2 === 1 && i === n - 1
+  const resto = n % 3
+  const largoTela = resto === 1 && i === n - 1
+  const metadeTela = resto === 2 && i >= n - 2
+  const cartao = [
+    largoCel ? 'col-span-2' : 'col-span-1',
+    largoTela ? 'sm:col-span-6' : metadeTela ? 'sm:col-span-3' : 'sm:col-span-2',
+  ].join(' ')
+  const foto = [
+    largoCel ? 'aspect-[2/1]' : 'aspect-square',
+    largoTela ? 'sm:aspect-[3/1]' : metadeTela ? 'sm:aspect-[3/2]' : 'sm:aspect-square',
+  ].join(' ')
+  return { cartao, foto }
+}
 
 export default function CatalogoCliente() {
   const { token = '' } = useParams()
@@ -49,7 +71,9 @@ export default function CatalogoCliente() {
     const s = new Set<string>()
     dados?.produtos.forEach((p) => s.add(p.categoria ?? OUTROS))
     // o banco já manda na ordem das categorias (categorias.ordem); só joga "Outros" para o fim
-    return [...s].sort((a, b) => (a === OUTROS ? 1 : b === OUTROS ? -1 : 0))
+    const lista = [...s].sort((a, b) => (a === OUTROS ? 1 : b === OUTROS ? -1 : 0))
+    // Destaques abrem o catálogo (o item continua também na categoria dele)
+    return dados?.produtos.some((p) => p.destaque) && !s.has(DESTAQUES) ? [DESTAQUES, ...lista] : lista
   }, [dados])
 
   if (erro) return <Tela><p className="cartao text-center text-stone-700">{erro}</p></Tela>
@@ -62,8 +86,11 @@ export default function CatalogoCliente() {
   const definir = (id: string, v: number) => setCarrinho((c) => ({ ...c, [id]: Math.max(0, Math.min(99999, Math.round(v))) }))
 
   const t = normalizar(q)
-  const visiveis = dados.produtos.filter((p) => (!cat || (p.categoria ?? OUTROS) === cat) && (!t || normalizar(`${p.codigo} ${p.nome} ${p.marca ?? ''}`).includes(t)))
-  const grupos = categorias.map((c) => ({ c, ps: visiveis.filter((p) => (p.categoria ?? OUTROS) === c) })).filter((g) => g.ps.length)
+  const visiveis = dados.produtos.filter((p) => !t || normalizar(`${p.codigo} ${p.nome} ${p.marca ?? ''}`).includes(t))
+  const grupos = categorias
+    .filter((c) => (cat ? c === cat : !(t && c === DESTAQUES))) // na busca não repete os destaques
+    .map((c) => ({ c, ps: visiveis.filter((p) => (c === DESTAQUES ? p.destaque : (p.categoria ?? OUTROS) === c)) }))
+    .filter((g) => g.ps.length)
 
   async function enviar() {
     const lista = itens.map((i) => ({ produto_id: i.p.id, quantidade: i.q }))
@@ -118,7 +145,7 @@ export default function CatalogoCliente() {
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
               {['', ...categorias].map((c) => (
                 <button key={c || 'todos'} onClick={() => setCat(c)}
-                  className={'etiqueta shrink-0 px-3 py-1.5 text-sm ' + (cat === c ? 'bg-marca-700 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200')}>{c || 'Todos'}</button>
+                  className={'etiqueta shrink-0 px-3 py-1.5 text-sm ' + (cat === c ? 'bg-marca-700 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200')}>{c === DESTAQUES ? '★ ' : ''}{c || 'Todos'}</button>
               ))}
             </div>
           )}
@@ -129,17 +156,19 @@ export default function CatalogoCliente() {
         {!grupos.length && <p className="cartao text-center text-sm text-stone-500">Nenhum produto encontrado.</p>}
         {grupos.map((g) => (
           <section key={g.c}>
-            {categorias.length > 1 && <h2 className="mb-2 flex items-center gap-2 font-extrabold uppercase tracking-wide text-marca-800"><span className="h-5 w-1.5 rounded bg-destaque" />{g.c}</h2>}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {g.ps.map((p) => {
+            {categorias.length > 1 && <h2 className="mb-2 flex items-center gap-2 font-extrabold uppercase tracking-wide text-marca-800"><span className="h-5 w-1.5 rounded bg-destaque" />{g.c === DESTAQUES ? '★ ' : ''}{g.c}</h2>}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+              {g.ps.map((p, i) => {
+                const f = formatoCartao(i, g.ps.length)
                 const qtd = carrinho[p.id] ?? 0
                 return (
-                  <article key={p.id} className={'flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ' + (qtd ? 'ring-2 ring-marca-500' : 'ring-stone-200')}>
-                    <div className="flex aspect-square items-center justify-center bg-white">
-                      {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt={p.nome} loading="lazy" className="h-full w-full object-contain" />
+                  <article key={p.id} className={`${f.cartao} flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ` + (qtd ? 'ring-2 ring-marca-500' : 'ring-stone-200')}>
+                    <div className={`${f.foto} relative flex w-full items-center justify-center overflow-hidden bg-white`}>
+                      {fotoDoProduto(p) && <img src={fotoDoProduto(p)!} alt="" aria-hidden loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />}
+                      {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt={p.nome} loading="lazy" className="relative h-full w-full object-contain" />
                         : <img src="/logo.png" alt="" className="w-2/3 opacity-20" />}
                     </div>
-                    <div className="flex flex-1 flex-col gap-1 p-2.5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
                       <p className="line-clamp-2 text-sm font-semibold leading-tight">{p.nome}</p>
                       <p className="text-[11px] text-stone-500">Cód. {p.codigo} · {p.unidade}{p.qtd_embalagem > 1 ? ` c/ ${num(p.qtd_embalagem)}` : ''}</p>
                       {p.descricao && <p className="line-clamp-3 text-[11px] leading-snug text-stone-600">{p.descricao}</p>}

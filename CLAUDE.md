@@ -19,7 +19,7 @@ app/                 PWA (React + Vite + TypeScript + Tailwind 4)
   src/lib/db.ts      banco local do celular (Dexie/IndexedDB): as telas leem daqui
   src/lib/sync.ts    sincronização: envia pendentes, baixa o que mudou (atualizado_em)
   src/lib/pdf.ts     PDF do pedido e do catálogo (jsPDF)
-  src/lib/auth.tsx   sessão, perfil (gestor/vendedor)
+  src/lib/auth.tsx   sessão, perfil (gestor/vendedor/motorista)
   src/pages/         uma tela por arquivo
 supabase/migrations/ SQL do banco, em ordem. Toda mudança de banco vira um arquivo novo aqui
 supabase/tests/      teste do fluxo de estoque e permissões (rodar num Postgres local)
@@ -94,8 +94,24 @@ Tela `/carga` (gestor, `pages/Carga.tsx`): pedidos pendente/confirmado/faturado 
 ## Relatórios extras
 `pages/RelatoriosExtras.tsx` (abas em Relatórios): menu no modelo do sistema antigo (Relatório de vendas, Produtos vendidos detalhe e resumo, Necessidade de compra, Mov. estoque, Estoque, Itens zerados, por categoria, vendedor, cliente, sem compra), aberto por `?r=`. Necessidade de compra (média diária x dias + mínimo - saldo; inclui trocas). PDF genérico `pdfRelatorio` em `pdf.ts`. Categorias (11 grupos criados em 22/11/2026, ordem em `categorias.ordem`, que o catálogo online e o PDF seguem) se organizam em Mais > Categorias de produtos (`pages/Categorias.tsx`, mover produtos em lote). Validade é opcional na entrada.
 
+## Relatório de vendas (painel de decisão)
+`pages/PainelVendas.tsx` no topo de `/relatorios?r=vendas`, contas em `lib/painel.ts` (puras), gráfico `components/GraficoVendas.tsx`. Mostra vendido, lucro e margem (só gestor), ritmo de 7 dias, projeção do mês, "O que fazer agora", venda por dia e por dia da semana; a lista de vendas vem depois.
+Projeção = vendido + média de cada dia da semana que falta (até 28 dias antes de hoje, dias parados contam zero; precisa de 7 dias de base). Comparação com período anterior só aparece se ele estiver inteiro nos dados (os pedidos do app começam em 06/12/2026).
+Meta e despesas por mês em `metas_mes` (migração `20261226190000`, só gestor), digitadas pelo Neto no botão do painel. Nunca invente meta.
+
+## Campo de data
+Use sempre `CampoData` (`components/ui.tsx`), nunca `<input type="date">` direto: no iPhone o campo nativo fica mais largo que o espaço e sai do cartão. Valores em R$ não levam `truncate`: dê a linha inteira a eles.
+
+## Margem e top 10 (só gestor)
+`pages/RelatoriosMargem.tsx` (`/relatorios?r=margem` e `?r=rankings`), contas em `lib/margem.ts`, gráfico em `components/GraficoMargem.tsx` (SVG, sem biblioteca).
+**Margem = lucro / venda, nunca lucro / custo** (regra do Neto). Venda com o desconto do pedido rateado nos itens e sem frete. Trocas, orçamentos e cancelados ficam fora; produto sem custo aparece em aviso e fica fora da margem.
+Custo = **custo médio ponderado** na data da venda, em `produto_custos` (migração `20261226180000`, só gestor lê): uma linha por alteração, com data, origem, quantidade e médio resultante. Médio novo = (saldo x médio + entrada x custo) / total; saldo zerado ou negativo assume o custo da entrada; ajuste para mais entra por `produtos.preco_custo` (que continua sendo o ÚLTIMO custo); mudar o cadastro com saldo só registra a data; devolução, venda e estorno não mexem. Tudo por trigger; correção por `corrigir_custo_medio`. Tela em `components/CustoMedio.tsx` (cadastro do produto). Ao zerar/importar saldo em massa por SQL, lembre que ajuste positivo recalcula o médio. Teste: `supabase/tests/custo_medio.sql` depois de `fluxo_estoque.sql`. Sem a tabela no banco, o app usa o último custo.
+
 ## Catálogo online
 Cada cliente tem `link_token`; `/c/<token>` é página pública (`pages/CatalogoCliente.tsx`, rota tratada em `App.tsx` antes do login). Lê `catalogo_publico(token)` (preço da tabela do cliente, sem custo/estoque) e envia por `enviar_pedido_catalogo` (security definer, limite de 10 envios/hora). Envios ficam em `pedidos_catalogo` (status nova/aprovada/recusada). Tela `Pedidos do catálogo` gera rascunho (`rascunhoDoCatalogo` em `lib/repetir.ts`); ao salvar o pedido marca aprovada e liga `pedido_id`. Principal: link único `/loja` (`catalogo_geral`, preço padrão; `enviar_pedido_catalogo_geral` exige nome e celular, `cliente_id` nulo). Na aprovação o gestor escolhe o cliente (sugestão pelo celular) ou cadastra novo; o pedido usa a tabela do escolhido. Link exclusivo por cliente continua como opção no cadastro.
+
+### Editar catálogo (gestor, Mais > Editar catálogo, `pages/EditarCatalogo.tsx`, rota `/config/catalogo`)
+Migração `20261220200000_editar_catalogo`. Regra única para online e PDF (`lib/catalogo.ts`, igual ao SQL): aparece se produto `ativo` + `mostrar_catalogo` e a categoria não tem `mostrar_catalogo = false`. Ordem: `categorias.ordem`, depois `produtos.ordem_catalogo` (vazio vai para o fim, por nome). Setas gravam a lista inteira por `ordenar_categorias(ids)` / `ordenar_produtos_catalogo(ids)` (só gestor). `produtos.destaque` repete o item numa seção "Destaques" no topo do online e do PDF (continua também na categoria). Precisa de internet.
 
 ## Editar produto e foto pelo app
 Gestor edita tudo em Produtos > (produto) ou cadastra pelo botão Novo produto. Foto enviada vai para o Storage do Supabase (bucket `produtos`, `foto_url`) e tem prioridade sobre o arquivo padrão `public/produtos/<codigo>.webp`; "Voltar à foto padrão" limpa `foto_url`. A descrição aparece no catálogo online (`catalogo_geral`/`catalogo_publico` devolvem `descricao`) e no PDF do catálogo.
@@ -125,3 +141,12 @@ Fluxos inspirados no app que o Neto usava, mas visual próprio da Maranata.
 
 ## Localização do cliente (entrega)
 `clientes.latitude/longitude` + `localizacao_em/por/precisao` (migração `20261125040000`). No cadastro, seção "Localização para entrega" (`ClienteForm.tsx`): botão pega o GPS (`pegarPosicao` em `lib/mapa.ts`, funciona offline) e grava na hora no Dexie com `_loc_pendente`; o sync envia por `salvar_localizacao_cliente` (security definer: qualquer usuário ativo que enxerga o cliente salva só a localização). Links Google Maps/Waze no cadastro, no pedido e na Carga (aba Por cliente, com "Rota no Google Maps" de até 10 paradas por link); o texto da carga por cliente leva o link do Maps.
+
+## Motorista (rota de entrega)
+Perfil `motorista` (migração `20261207000000_motorista_rotas.sql`, teste `supabase/tests/motorista_rotas.sql` depois de `fluxo_estoque.sql`). `eh_usuario_ativo()` agora exclui motorista, então ele não lê nada do app de vendas (produtos, preços, estoque, pedidos, clientes). O gestor monta a rota na Carga, aba Por cliente, "Enviar rota para o motorista" (ordem com setas; `salvar_rota`, uma rota por dia de carga e motorista; reenviar mantém as entregas marcadas; `cancelar_rota`). Tabelas `rotas` e `rota_paradas` (só gestor lê direto). O motorista abre o app e cai direto em `pages/Motorista.tsx` (App.tsx), que lê `minhas_rotas()` (rotas dos últimos 7 dias: cliente, endereço, GPS, itens e quantidades, sem preço) e marca por `marcar_entrega`; tudo guardado em localStorage (`lib/rota.ts`) para funcionar sem internet. Motorista não sincroniza o Dexie (auth.tsx). Ele também salva a localização de cliente da rota dele (`salvar_localizacao_cliente`). Marcar entrega NÃO muda o status do pedido.
+Login sem e-mail: no Login, quem digita só o usuário (sem @) entra com `<usuario>@maranatadistribuidora.com.br` (endereço que só serve de login; o gestor cria o usuário no Supabase em Authentication > Add user com Auto Confirm e muda o perfil para Motorista em Mais > Usuários). Troca de senha dentro do app (Mais e tela do motorista, `components/TrocarSenha.tsx`). Dados pessoais do motorista (CNH etc.) nunca no repositório.
+
+## Layout da loja (fotos por cliente)
+Galeria de como cada prateleira do cliente deve ficar. Tabela `cliente_layouts` + bucket PRIVADO `layouts` (`<cliente_id>/<uuid>.jpg`). Só o gestor inclui, troca, ordena e remove (`ativo=false`); vendedor vê a dos clientes dele e o motorista a dos clientes das rotas dele (`pode_ver_layout`). Foto trocada ganha caminho novo.
+Código: `lib/layout.ts` (fila offline em `db.layouts`/`db.layoutFotos`, foto reduzida a 1280 px), `components/LayoutLoja.tsx` (miniaturas e tela cheia), `pages/LayoutCliente.tsx` (`/clientes/:id/layout`). Vendedor e motorista guardam as fotos no celular para abrir sem internet; o gestor baixa só quando abre. Trocar o vendedor do cliente "toca" nas fotos (trigger) para o celular novo baixar.
+Teste do banco: `supabase/tests/layout_cliente.sql`, depois de `motorista_rotas.sql`.

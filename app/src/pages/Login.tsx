@@ -26,8 +26,8 @@ export default function Login() {
     setMsg(null); setEnviando(true)
     try {
       if (modo === 'entrar') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
-        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message)
+        const { error } = await supabase.auth.signInWithPassword({ email: emailDoLogin(email), password: senha })
+        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Usuário ou senha incorretos.' : error.message)
       } else if (modo === 'criar') {
         const { error } = await supabase.auth.signUp({ email, password: senha, options: { data: { nome } } })
         if (error) throw error
@@ -49,7 +49,9 @@ export default function Login() {
         {modo === 'criar' && (
           <Campo rotulo="Seu nome"><input className="campo" required value={nome} onChange={(e) => setNome(e.target.value)} /></Campo>
         )}
-        <Campo rotulo="E-mail"><input className="campo" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Campo>
+        {modo === 'entrar'
+          ? <Campo rotulo="E-mail ou usuário"><input className="campo" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Campo>
+          : <Campo rotulo="E-mail"><input className="campo" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Campo>}
         {modo !== 'esqueci' && (
           <Campo rotulo="Senha"><input className="campo" type="password" required minLength={6} autoComplete={modo === 'criar' ? 'new-password' : 'current-password'} value={senha} onChange={(e) => setSenha(e.target.value)} /></Campo>
         )}
@@ -81,4 +83,13 @@ export function AguardandoLiberacao() {
       </div>
     </div>
   )
+}
+
+// Login sem e-mail (ex.: motorista): quem digita só "joaquim" entra com o e-mail
+// interno joaquim@maranatadistribuidora.com.br, criado pelo gestor no Supabase.
+// Esse endereço não recebe nada; só serve de usuário.
+export const DOMINIO_USUARIO = 'maranatadistribuidora.com.br'
+function emailDoLogin(v: string) {
+  const t = v.trim().toLowerCase()
+  return t.includes('@') ? t : `${t}@${DOMINIO_USUARIO}`
 }

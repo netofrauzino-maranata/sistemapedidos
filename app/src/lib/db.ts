@@ -1,13 +1,16 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   Categoria, Cliente, CondicaoPagamento, Empresa, EstoqueLote, EstoqueProduto,
-  FormaPagamento, Lote, Pedido, Perfil, Produto, TabelaPreco, TabelaPrecoItem,
+  FormaPagamento, LayoutFoto, Lote, Pedido, Perfil, Produto, TabelaPreco, TabelaPrecoItem,
 } from './tipos'
 
 // Banco local do celular (IndexedDB). É daqui que as telas leem,
 // por isso o app funciona sem internet. A sincronização (sync.ts)
 // mantém isso em dia com o Supabase.
 export interface Meta { chave: string; valor: string }
+
+// Arquivo da foto do layout. ArrayBuffer (e não Blob) porque o iPhone guarda melhor.
+export interface ArquivoLayout { caminho: string; dados: ArrayBuffer }
 
 class BancoLocal extends Dexie {
   produtos!: Table<Produto, string>
@@ -24,6 +27,8 @@ class BancoLocal extends Dexie {
   meta!: Table<Meta, string>
   tabelasPreco!: Table<TabelaPreco, string>
   tabelaItens!: Table<TabelaPrecoItem, string>
+  layouts!: Table<LayoutFoto, string>
+  layoutFotos!: Table<ArquivoLayout, string>
 
   constructor() {
     super('maranata')
@@ -44,6 +49,10 @@ class BancoLocal extends Dexie {
     this.version(2).stores({
       tabelasPreco: 'id',
       tabelaItens: 'id, tabela_id, produto_id',
+    })
+    this.version(3).stores({
+      layouts: 'id, cliente_id, _sync',
+      layoutFotos: 'caminho',
     })
   }
 }

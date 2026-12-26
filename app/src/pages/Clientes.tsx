@@ -21,6 +21,13 @@ export default function Clientes() {
       .sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b)))
   }, [busca, inativos, tipo]) ?? []
 
+  // quantas fotos de layout cada cliente tem
+  const comLayout = useLiveQuery(async () => {
+    const m = new Map<string, number>()
+    await db.layouts.each((l) => { if (l.ativo) m.set(l.cliente_id, (m.get(l.cliente_id) ?? 0) + 1) })
+    return m
+  }, []) ?? new Map<string, number>()
+
   return (
     <>
       <Cabecalho titulo="Clientes" acao={<IndicadorSync />} />
@@ -41,6 +48,7 @@ export default function Clientes() {
           <Link key={c.id} to={`/clientes/${c.id}`} className={'cartao block p-3 ' + (c.ativo ? '' : 'opacity-60')}>
             <p className="flex items-center gap-2 font-semibold"><span className="truncate">{nomeCliente(c)}</span>
               {c.latitude != null && <span title="Localização salva"><Icone nome="mapa" className="h-4 w-4 shrink-0 text-marca-700" /></span>}
+              {comLayout.has(c.id) && <span title="Tem fotos do layout" className="flex shrink-0 items-center gap-0.5 text-xs text-marca-700"><Icone nome="camera" className="h-4 w-4" />{comLayout.get(c.id)}</span>}
               {c.eh_fornecedor && <span className="etiqueta shrink-0 bg-violet-100 text-violet-800">{ehCliente(c) ? 'Cliente e fornecedor' : 'Fornecedor'}</span>}</p>
             <p className="truncate text-xs text-stone-500">
               {c.codigo ? `Cód. ${c.codigo} · ` : ''}{docFormatado(c.cpf_cnpj) || 'Sem documento'} · {[c.bairro, c.cidade].filter(Boolean).join(', ')}

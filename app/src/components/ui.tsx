@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { data, lerPreco, precoTxt } from '../lib/formato'
 
 export function Campo({ rotulo, children, dica, className = '' }: { rotulo: string; children: ReactNode; dica?: string; className?: string }) {
   return (
@@ -8,6 +9,34 @@ export function Campo({ rotulo, children, dica, className = '' }: { rotulo: stri
       {children}
       {dica && <span className="mt-1 block text-xs text-stone-500">{dica}</span>}
     </label>
+  )
+}
+
+// Campo de preço: mostra sempre os centavos (6,50). Aceita vírgula ou ponto; ao sair do campo completa as casas.
+export function CampoPreco({ valor, onChange, disabled, required, casas = 2 }: {
+  valor: number | null | undefined; onChange: (v: number | null) => void; disabled?: boolean; required?: boolean; casas?: number
+}) {
+  const [texto, setTexto] = useState(precoTxt(valor))
+  return (
+    <input className="campo" inputMode="decimal" disabled={disabled} required={required} value={texto} onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        setTexto(e.target.value)
+        const v = lerPreco(e.target.value, casas)
+        if (!Number.isNaN(v)) onChange(v)
+      }}
+      onBlur={() => { if (texto.trim()) setTexto(precoTxt(valor)) }} />
+  )
+}
+
+// Campo de data. O iPhone desenha o campo nativo mais largo que o espaço e por extenso ("26 de dez. de 2026"),
+// saindo do cartão. Aqui a data aparece sempre como 26/12/2026 e o campo nativo fica por cima, transparente, só para abrir o calendário.
+export function CampoData({ className = 'campo', value, ...resto }: Omit<ComponentProps<'input'>, 'type' | 'value'> & { value: string }) {
+  return (
+    <span className={'relative block overflow-hidden whitespace-nowrap focus-within:border-marca-500 focus-within:ring-2 focus-within:ring-marca-100 ' + className}>
+      <span aria-hidden className={'text-base ' + (value ? 'text-stone-800' : 'text-stone-400')}>{value ? data(value) : 'dd/mm/aaaa'}</span>
+      <input {...resto} type="date" value={value} className="absolute inset-0 h-full w-full min-w-0 cursor-pointer appearance-none opacity-0"
+        onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* navegador antigo: abre do jeito dele */ } }} />
+    </span>
   )
 }
 
@@ -111,6 +140,7 @@ const caminhos: Record<string, ReactNode> = {
   lixo: <><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15" /></>,
   editar: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   estoque: <><path d="M3 21V8l9-5 9 5v13" /><path d="M7 21v-8h10v8M7 17h10" /></>,
+  trofeu: <><path d="M7 4h10v6a5 5 0 0 1-10 0z" /><path d="M7 6H3v1a4 4 0 0 0 4 4M17 6h4v1a4 4 0 0 1-4 4M12 15v5M8 20h8" /></>,
   grafico: <><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></>,
   livro: <><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z" /><path d="M8 4v16" /></>,
   exportar: <><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 21h14" /></>,
@@ -121,6 +151,7 @@ const caminhos: Record<string, ReactNode> = {
   impressora: <><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></>,
   preco: <><path d="M20.6 13.4L13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
   caminhao: <><path d="M1 4h13v12H1z" /><path d="M14 8h4l4 4v4h-8z" /><circle cx="5.5" cy="18.5" r="2" /><circle cx="17.5" cy="18.5" r="2" /></>,
+  camera: <><path d="M3 8h4l2-3h6l2 3h4v12H3z" /><circle cx="12" cy="13.5" r="3.5" /></>,
   mapa: <><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
   dinheiro: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 10v4M18 10v4" /></>,
   entrada: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 21h14" /></>,

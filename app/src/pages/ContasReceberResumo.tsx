@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Aviso, Folha, Icone, Vazio } from '../components/ui'
+import { Aviso, CampoData, Folha, Icone, Vazio } from '../components/ui'
 import { brl, data, dataHora, hojeISO } from '../lib/formato'
 import { useEmpresa, useFormas } from '../lib/hooks'
 import { abrirPdf, compartilharPdf, pdfRelatorio, type LinhaRelatorio } from '../lib/pdf'
@@ -145,8 +145,8 @@ export default function ResumoReceber({ onAbrirTitulo }: { onAbrirTitulo: (t: Ti
         {periodo === 'escolher' && <input type="month" className="campo" value={mesEsc} onChange={(e) => e.target.value && setMesEsc(e.target.value)} />}
         {periodo === 'livre' && (
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-xs text-stone-500">De<input type="date" className="campo" value={deL} onChange={(e) => e.target.value && setDeL(e.target.value)} /></label>
-            <label className="text-xs text-stone-500">Até<input type="date" className="campo" value={ateL} onChange={(e) => e.target.value && setAteL(e.target.value)} /></label>
+            <label className="text-xs text-stone-500">De<CampoData className="campo" value={deL} onChange={(e) => e.target.value && setDeL(e.target.value)} /></label>
+            <label className="text-xs text-stone-500">Até<CampoData className="campo" value={ateL} onChange={(e) => e.target.value && setAteL(e.target.value)} /></label>
           </div>
         )}
         <p className="text-xs text-stone-500">{nomePeriodo} ({data(ini)} a {data(fim)})</p>

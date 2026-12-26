@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useOnline } from '../components/Layout'
-import { Aviso, Busca, Cabecalho, Icone, Vazio } from '../components/ui'
+import { Aviso, Busca, Cabecalho, CampoData, Icone, Vazio } from '../components/ui'
 import { brl, data, dataHora, hojeISO, normalizar, num } from '../lib/formato'
 import { useProdutosMapa, usePerfisMapa } from '../lib/hooks'
 import { supabase } from '../lib/supabase'
@@ -67,8 +67,8 @@ export default function EntradasHistorico() {
         acao={<Link to="/estoque/entrada" className="btn bg-destaque px-3 py-1.5 text-sm text-stone-900"><Icone nome="mais" className="h-4 w-4" /> Nova</Link>} />
       <main className="space-y-3 p-4">
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs text-stone-500">De<input type="date" className="campo" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} /></label>
-          <label className="text-xs text-stone-500">Até<input type="date" className="campo" value={ate} onChange={(e) => e.target.value && setAte(e.target.value)} /></label>
+          <label className="text-xs text-stone-500">De<CampoData className="campo" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} /></label>
+          <label className="text-xs text-stone-500">Até<CampoData className="campo" value={ate} onChange={(e) => e.target.value && setAte(e.target.value)} /></label>
         </div>
         <Busca valor={q} onChange={setQ} placeholder="Produto, fornecedor ou nº da nota" />
         {erro && <Aviso tipo="erro">{erro}</Aviso>}

@@ -5,6 +5,7 @@ import { useAuth } from './lib/auth'
 import { supabaseConfigurado } from './lib/supabase'
 import Catalogo from './pages/Catalogo'
 import ClienteForm from './pages/ClienteForm'
+import LayoutCliente from './pages/LayoutCliente'
 import Clientes from './pages/Clientes'
 import Empresa from './pages/Empresa'
 import Entrada from './pages/Entrada'
@@ -25,10 +26,12 @@ import TabelasPreco from './pages/TabelasPreco'
 import Impressora from './pages/Impressora'
 import Carga from './pages/Carga'
 import Categorias from './pages/Categorias'
+import EditarCatalogo from './pages/EditarCatalogo'
 import CatalogoCliente from './pages/CatalogoCliente'
 import PedidosCatalogo from './pages/PedidosCatalogo'
 import EntradasHistorico from './pages/EntradasHistorico'
 import ContasReceber from './pages/ContasReceber'
+import Motorista from './pages/Motorista'
 
 function SoGestor({ children }: { children: ReactNode }) {
   const { gestor } = useAuth()
@@ -54,6 +57,8 @@ export default function App() {
   if (carregando) return <div className="flex h-full items-center justify-center text-marca-700">Carregando...</div>
   if (!session) return <Login />
   if (perfil && !perfil.ativo) return <AguardandoLiberacao />
+  // motorista: só a rota de entrega, mais nada
+  if (perfil?.papel === 'motorista') return <Motorista />
 
   return (
     <Routes>
@@ -66,6 +71,7 @@ export default function App() {
         <Route path="clientes" element={<Clientes />} />
         <Route path="clientes/novo" element={<ClienteForm />} />
         <Route path="clientes/:id" element={<ClienteForm />} />
+        <Route path="clientes/:id/layout" element={<LayoutCliente />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="produtos/novo" element={<SoGestor><ProdutoForm /></SoGestor>} />
         <Route path="produtos/:id" element={<ProdutoForm />} />
@@ -84,6 +90,7 @@ export default function App() {
         <Route path="config/usuarios" element={<SoGestor><Usuarios /></SoGestor>} />
         <Route path="config/impressora" element={<Impressora />} />
         <Route path="config/categorias" element={<SoGestor><Categorias /></SoGestor>} />
+        <Route path="config/catalogo" element={<SoGestor><EditarCatalogo /></SoGestor>} />
         <Route path="config/tabelas" element={<SoGestor><TabelasPreco /></SoGestor>} />
         <Route path="config/tabelas/:id" element={<SoGestor><TabelasPreco /></SoGestor>} />
         <Route path="*" element={<Navigate to="/" replace />} />

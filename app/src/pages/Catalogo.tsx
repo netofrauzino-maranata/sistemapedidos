@@ -4,9 +4,10 @@ import { db } from '../lib/db'
 import { useCategorias, useEmpresa } from '../lib/hooks'
 import { abrirPdf, compartilharPdf, pdfCatalogo } from '../lib/pdf'
 import { fotoDoProduto, paraDataUrl } from '../lib/fotos'
+import { categoriaNoCatalogo, produtosDoCatalogo } from '../lib/catalogo'
 
 export default function Catalogo() {
-  const categorias = useCategorias()
+  const categorias = useCategorias().filter(categoriaNoCatalogo)
   const empresa = useEmpresa()
   const [selecionadas, setSelecionadas] = useState<string[]>([])
   const [preco, setPreco] = useState(true)
@@ -20,7 +21,8 @@ export default function Catalogo() {
     setGerando(true); setMsg('')
     try {
       const est = new Map((await db.estoque.toArray()).map((e) => [e.produto_id, e.saldo]))
-      const produtos = (await db.produtos.filter((p) => p.ativo && p.mostrar_catalogo).toArray())
+      const todasCat = await db.categorias.toArray()
+      const produtos = produtosDoCatalogo(await db.produtos.toArray(), todasCat)
         .filter((p) => !selecionadas.length || (p.categoria_id && selecionadas.includes(p.categoria_id)))
         .filter((p) => !soComEstoque || (est.get(p.id) ?? 0) > 0)
       if (!produtos.length) { setMsg('Nenhum produto com esses filtros.'); return }
@@ -33,7 +35,7 @@ export default function Catalogo() {
         }))
         if (!mapa.size) mapa.set('__grade__', '') // mantém grade com espaço de foto
       }
-      const doc = pdfCatalogo({ produtos, categorias: await db.categorias.toArray(), empresa, mostrarPreco: preco, titulo, fotos: mapa })
+      const doc = pdfCatalogo({ produtos, categorias: todasCat, empresa, mostrarPreco: preco, titulo, fotos: mapa })
       if (acao === 'ver') abrirPdf(doc)
       else await compartilharPdf(doc, `catalogo-maranata-${new Date().toLocaleDateString('en-CA')}.pdf`, 'Catálogo Maranata')
     } finally { setGerando(false) }

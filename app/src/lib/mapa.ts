@@ -44,3 +44,9 @@ export function pegarPosicao(): Promise<Posicao> {
     )
   })
 }
+
+// Sem GPS salvo: procura pelo endereço escrito.
+export const linkGoogleEndereco = (endereco: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`
+export const linkWazeEndereco = (endereco: string) =>
+  `https://waze.com/ul?q=${encodeURIComponent(endereco)}&navigate=yes`

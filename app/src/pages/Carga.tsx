@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
-import { Aviso, Cabecalho, Folha, Icone, Vazio } from '../components/ui'
+import { useCallback, useEffect, useState } from 'react'
+import { Aviso, Cabecalho, CampoData, Folha, Icone, Vazio } from '../components/ui'
 import { db } from '../lib/db'
-import { brl, data, hojeISO, num } from '../lib/formato'
+import { brl, data, dataHora, hojeISO, num } from '../lib/formato'
 import { useAuth } from '../lib/auth'
 import { useClientesMapa, useEmpresa, usePerfisMapa } from '../lib/hooks'
 import { cupomCarga, imprimir, lerConfig } from '../lib/impressora'
@@ -12,7 +12,8 @@ import {
   ehTroca, NOME_RELATORIO, porCliente, rotuloCliente, somarItens, STATUS_CARGA, textoCarga, totaisCarga,
   type DadosCarga, type TipoRelatorioCarga,
 } from '../lib/carga'
-import { STATUS_COR, STATUS_LABEL, type FormaPagamento } from '../lib/tipos'
+import { cancelarRota, enviarRota, rotasDoDia, type RotaGestor } from '../lib/rota'
+import { STATUS_COR, STATUS_LABEL, type FormaPagamento, type Perfil } from '../lib/tipos'
 
 // Carga (só gestor): pega os pedidos aprovados do período (início e final;
 // por padrão só hoje), o gestor
@@ -74,6 +75,17 @@ export default function Carga() {
       .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0)),
   [ini, fim]) ?? []
 
+  // rotas já enviadas aos motoristas (lidas do servidor). A rota tem um dia só:
+  // numa carga de vários dias vale o último dia do período.
+  const diaRota = fim
+  const [rotas, setRotas] = useState<RotaGestor[]>([])
+  const recarregarRotas = useCallback(async () => {
+    if (!navigator.onLine) return
+    try { setRotas(await rotasDoDia(diaRota)) } catch { /* sem internet */ }
+  }, [diaRota])
+  useEffect(() => { setRotas([]); void recarregarRotas() }, [recarregarRotas])
+  const entregas = new Map(rotas.flatMap((r) => r.rota_paradas.filter((p) => p.entregue_em).map((p) => [p.cliente_id, p.entregue_em!] as const)))
+
   const vendedores = [...new Set(doDia.map((p) => p.vendedor_id))]
   const listados = vendedor ? doDia.filter((p) => p.vendedor_id === vendedor) : doDia
   const selecionados = listados.filter((p) => !fora.has(p.id))
@@ -125,10 +137,10 @@ export default function Carga() {
         <div className="flex items-end gap-2">
           <button className="btn-secundario px-3" aria-label="Dia anterior" onClick={() => andar(-1)}><Icone nome="voltar" /></button>
           <label className="min-w-0 flex-1 text-xs font-semibold text-stone-500">Início
-            <input type="date" className="campo px-1 text-center font-bold" value={ini} onChange={(e) => trocarPeriodo(e.target.value, e.target.value > fim ? e.target.value : fim)} />
+            <CampoData className="campo px-1 text-center font-bold" value={ini} onChange={(e) => trocarPeriodo(e.target.value, e.target.value > fim ? e.target.value : fim)} />
           </label>
           <label className="min-w-0 flex-1 text-xs font-semibold text-stone-500">Final
-            <input type="date" className="campo px-1 text-center font-bold" value={fim} onChange={(e) => trocarPeriodo(e.target.value < ini ? e.target.value : ini, e.target.value)} />
+            <CampoData className="campo px-1 text-center font-bold" value={fim} onChange={(e) => trocarPeriodo(e.target.value < ini ? e.target.value : ini, e.target.value)} />
           </label>
           <button className="btn-secundario px-3" aria-label="Próximo dia" onClick={() => andar(1)}><Icone nome="voltar" className="h-5 w-5 rotate-180" /></button>
         </div>
@@ -212,6 +224,7 @@ export default function Carga() {
         })()}
 
         {aba === 'clientes' && !!selecionados.length && <Rota grupos={porCliente(dados)} />}
+        {aba === 'clientes' && !!selecionados.length && <RotaMotorista dia={diaRota} grupos={porCliente(dados)} perfis={perfis} rotas={rotas} onMudou={recarregarRotas} />}
 
         {aba === 'clientes' && porCliente(dados).map((g) => (
           <section key={g.cliente?.id ?? g.pedidos[0].id} className="cartao p-0">
@@ -219,6 +232,7 @@ export default function Carga() {
               <div className="min-w-0">
                 <p className="truncate font-semibold">{rotuloCliente(g.cliente)}</p>
                 <p className="text-xs text-stone-500">{g.cliente?.cidade ?? ''} · {g.pedidos.map((p) => '#' + (p.numero ?? '-')).join(', ')}</p>
+                {entregas.get(g.cliente?.id ?? '') && <p className="text-xs font-semibold text-emerald-700">Entregue {dataHora(entregas.get(g.cliente?.id ?? ''))}</p>}
               </div>
               <p className="shrink-0 font-bold">{brl(g.pedidos.reduce((s, p) => s + Number(p.total), 0))}</p>
             </div>
@@ -278,7 +292,7 @@ function Total({ rotulo, valor, destaque }: { rotulo: string; valor: string; des
   return (
     <div className={'rounded-xl px-2 py-1.5 ' + (destaque ? 'bg-marca-700 text-white' : 'bg-white ring-1 ring-stone-200')}>
       <p className={'text-[11px] ' + (destaque ? 'text-marca-100' : 'text-stone-500')}>{rotulo}</p>
-      <p className="truncate text-sm font-bold">{valor}</p>
+      <p className="text-[13px] font-bold">{valor}</p>
     </div>
   )
 }
@@ -303,6 +317,99 @@ function Rota({ grupos }: { grupos: ReturnType<typeof porCliente> }) {
       ))}
       {sem > 0 && <p className="text-xs text-stone-500">{sem} sem localização: o vendedor salva no cadastro do cliente, em Localização para entrega.</p>}
       {pontos.length > 1 && <p className="text-xs text-stone-500">O Google segue a ordem da lista (por nome). Dentro do Maps dá para arrastar as paradas.</p>}
+    </section>
+  )
+}
+
+// Envia a rota (clientes na ordem de entrega) para o motorista. Ele vê só nome,
+// endereço, localização e itens, sem preços, e marca cada entrega.
+function RotaMotorista({ dia, grupos, perfis, rotas, onMudou }: {
+  dia: string; grupos: ReturnType<typeof porCliente>; perfis: Map<string, Perfil>
+  rotas: RotaGestor[]; onMudou: () => Promise<void>
+}) {
+  const motoristas = [...perfis.values()].filter((p) => p.papel === 'motorista' && p.ativo)
+  const [aberta, setAberta] = useState(false)
+  const [motorista, setMotorista] = useState('')
+  const [ordem, setOrdem] = useState<string[]>([])
+  const [ocupado, setOcupado] = useState(false)
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+  const porId = new Map(grupos.filter((g) => g.cliente).map((g) => [g.cliente!.id, g]))
+
+  function abrir(mot?: string) {
+    const m = mot ?? rotas[0]?.motorista_id ?? motoristas[0]?.id ?? ''
+    const existente = rotas.find((r) => r.motorista_id === m)
+    const ids = [...porId.keys()]
+    const naRota = existente ? existente.rota_paradas.map((p) => p.cliente_id).filter((id) => porId.has(id)) : []
+    setMotorista(m); setOrdem([...naRota, ...ids.filter((id) => !naRota.includes(id))]); setMsg(null); setAberta(true)
+  }
+  function mover(i: number, d: number) {
+    const o = [...ordem]; const j = i + d
+    if (j < 0 || j >= o.length) return
+    ;[o[i], o[j]] = [o[j], o[i]]; setOrdem(o)
+  }
+  async function enviar() {
+    if (!motorista) return setMsg({ tipo: 'erro', texto: 'Escolha o motorista.' })
+    if (!navigator.onLine) return setMsg({ tipo: 'erro', texto: 'Sem internet. Envie quando tiver sinal.' })
+    setOcupado(true); setMsg(null)
+    try {
+      await enviarRota(dia, motorista, ordem.map((id) => ({ cliente_id: id, pedido_ids: porId.get(id)!.pedidos.map((p) => p.id) })))
+      await onMudou()
+      setMsg({ tipo: 'ok', texto: `Rota enviada para ${perfis.get(motorista)?.nome ?? 'o motorista'}. Já aparece no celular dele.` })
+    } catch (e) { setMsg({ tipo: 'erro', texto: (e as Error).message }) }
+    setOcupado(false)
+  }
+  async function cancelar(r: RotaGestor) {
+    if (!confirm(`Tirar a rota de ${perfis.get(r.motorista_id)?.nome ?? 'motorista'}? Ela some do celular dele.`)) return
+    try { await cancelarRota(r.id); await onMudou() } catch (e) { alert((e as Error).message) }
+  }
+
+  return (
+    <section className="cartao space-y-2">
+      <div className="flex items-center gap-2">
+        <Icone nome="caminhao" className="h-5 w-5 text-marca-700" />
+        <p className="flex-1 text-sm font-bold">Rota do motorista</p>
+        {!!rotas.length && <button className="text-sm font-semibold text-marca-700" onClick={() => void onMudou()}>Atualizar</button>}
+      </div>
+      {rotas.map((r) => {
+        const f = r.rota_paradas.filter((p) => p.entregue_em).length
+        return (
+          <div key={r.id} className="flex items-center gap-2 rounded-xl bg-stone-50 px-3 py-2 text-sm">
+            <span className="min-w-0 flex-1"><b>{perfis.get(r.motorista_id)?.nome ?? 'Motorista'}</b> · {f} de {r.rota_paradas.length} entregue(s)</span>
+            <button className="font-semibold text-marca-700" onClick={() => abrir(r.motorista_id)}>Editar</button>
+            <button className="font-semibold text-red-700" onClick={() => void cancelar(r)}>Tirar</button>
+          </div>
+        )
+      })}
+      {!motoristas.length
+        ? <p className="text-xs text-stone-500">Nenhum motorista liberado. Em Mais &gt; Usuários, mude o perfil da pessoa para Motorista.</p>
+        : <button className="btn-secundario w-full" onClick={() => abrir()}><Icone nome="caminhao" /> {rotas.length ? 'Enviar outra rota' : 'Enviar rota para o motorista'}</button>}
+
+      <Folha aberta={aberta} onFechar={() => setAberta(false)} titulo="Enviar rota">
+        <div className="space-y-3">
+          <select className="campo" value={motorista} onChange={(e) => abrir(e.target.value)}>
+            {motoristas.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </select>
+          <p className="text-xs text-stone-500">Ordem das entregas (use as setas). O motorista vê nome, endereço, localização e os itens, sem preços.</p>
+          <ol className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+            {ordem.map((id, i) => {
+              const g = porId.get(id)!
+              return (
+                <li key={id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <span className="w-6 shrink-0 font-bold text-marca-700">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate">{rotuloCliente(g.cliente)}{temLocalizacao(g.cliente) ? '' : ' (sem GPS)'}</span>
+                  <button className="rounded-lg p-1.5 ring-1 ring-stone-200 disabled:opacity-30" disabled={i === 0} aria-label="Subir" onClick={() => mover(i, -1)}><Icone nome="voltar" className="h-4 w-4 rotate-90" /></button>
+                  <button className="rounded-lg p-1.5 ring-1 ring-stone-200 disabled:opacity-30" disabled={i === ordem.length - 1} aria-label="Descer" onClick={() => mover(i, 1)}><Icone nome="voltar" className="h-4 w-4 -rotate-90" /></button>
+                </li>
+              )
+            })}
+          </ol>
+          {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+          <button className="btn-primario w-full" disabled={ocupado || !ordem.length} onClick={() => void enviar()}>
+            {ocupado ? 'Enviando...' : `Enviar ${ordem.length} cliente(s) para ${perfis.get(motorista)?.nome ?? 'o motorista'}`}
+          </button>
+          {rotas.some((r) => r.motorista_id === motorista) && <p className="text-xs text-stone-500">Ele já tem rota deste dia: reenviar atualiza a lista e mantém as entregas já marcadas.</p>}
+        </div>
+      </Folha>
     </section>
   )
 }

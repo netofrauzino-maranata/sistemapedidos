@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useOnline } from '../components/Layout'
-import { Aviso, Cabecalho, Campo, Icone } from '../components/ui'
+import { Aviso, Cabecalho, Campo, CampoData, Icone } from '../components/ui'
 import { baixarArquivo, gerarCsv } from '../lib/csv'
 import { brl, data, docFormatado, hojeISO } from '../lib/formato'
 import { supabase } from '../lib/supabase'
@@ -72,8 +72,8 @@ export default function ExportarNfe() {
         {!online && <Aviso tipo="alerta">A exportação busca os dados no servidor e precisa de internet.</Aviso>}
         <section className="cartao space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="De"><input type="date" className="campo" value={ini} onChange={(e) => setIni(e.target.value)} /></Campo>
-            <Campo rotulo="Até"><input type="date" className="campo" value={fim} onChange={(e) => setFim(e.target.value)} /></Campo>
+            <Campo rotulo="De"><CampoData className="campo" value={ini} onChange={(e) => setIni(e.target.value)} /></Campo>
+            <Campo rotulo="Até"><CampoData className="campo" value={fim} onChange={(e) => setFim(e.target.value)} /></Campo>
           </div>
           <div className="flex flex-wrap gap-2">
             {['pendente', 'confirmado', 'faturado', 'entregue'].map((s) => (

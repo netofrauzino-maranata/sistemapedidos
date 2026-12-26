@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Aviso, Cabecalho, Campo, Icone } from '../components/ui'
+import { TiraLayout, useLayouts } from '../components/LayoutLoja'
 import { useAuth } from '../lib/auth'
 import { buscarCep, buscarCnpj } from '../lib/consultas'
 import { db } from '../lib/db'
@@ -136,6 +137,7 @@ export default function ClienteForm() {
             </button>
           </section>
         )}
+        {id && cli && <LayoutDaLoja clienteId={id} gestor={gestor} />}
         {id && cli && <CatalogoOnline c={c} onToken={(t) => setC({ ...c, link_token: t })} />}
         {id && cli && (
           <Link to="/pedidos/novo" onClick={() => { localStorage.removeItem(CHAVE_COPIA); localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify({
@@ -226,7 +228,7 @@ export default function ClienteForm() {
               <Campo rotulo="Vendedor responsável">
                 <select className="campo" value={c.vendedor_id ?? ''} onChange={(e) => set({ vendedor_id: e.target.value || null })}>
                   <option value="">Todos os vendedores</option>
-                  {[...perfis.values()].filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                  {[...perfis.values()].filter((p) => p.ativo && p.papel !== 'motorista').map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                 </select>
               </Campo>
               <Campo rotulo="Limite de crédito (R$)">
@@ -262,6 +264,22 @@ export default function ClienteForm() {
         )}
       </form>
     </>
+  )
+}
+
+// Fotos de como as prateleiras deste cliente devem ficar.
+function LayoutDaLoja({ clienteId, gestor }: { clienteId: string; gestor: boolean }) {
+  const fotos = useLayouts(clienteId)
+  if (!fotos.length && !gestor) return null
+  return (
+    <section className="cartao space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Layout da loja</p>
+      {fotos.length ? <TiraLayout fotos={fotos} />
+        : <p className="text-sm text-stone-600">Fotografe as prateleiras montadas para o vendedor e o motorista deixarem igual.</p>}
+      <Link to={`/clientes/${clienteId}/layout`} className={(fotos.length ? 'btn-secundario' : 'btn-primario') + ' w-full'}>
+        <Icone nome="camera" /> {gestor ? (fotos.length ? 'Ver e editar layout' : 'Fotografar layout') : 'Ver layout completo'}
+      </Link>
+    </section>
   )
 }
 

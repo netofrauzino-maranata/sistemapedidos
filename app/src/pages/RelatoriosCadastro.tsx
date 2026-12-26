@@ -21,9 +21,9 @@ const endereco = (c: Cliente) => [c.logradouro && `${c.logradouro}, ${c.numero |
 
 function Cartao({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
-    <div className={destaque ? 'rounded-xl bg-marca-700 p-2 text-center text-white' : 'cartao p-2 text-center'}>
+    <div className={destaque ? 'col-span-full rounded-xl bg-marca-700 p-2 text-center text-lg text-white' : 'cartao p-2 text-center'}>
       <p className={'text-[11px] ' + (destaque ? 'text-marca-100' : 'text-stone-500')}>{rotulo}</p>
-      <p className="truncate font-bold">{valor}</p>
+      <p className="font-bold">{valor}</p>
     </div>
   )
 }
@@ -85,7 +85,7 @@ export function RelClientes(f: Filtro & { vendedor: string }) {
         <span className="text-stone-500">{lista.length} cliente(s) · toque para ver a ficha</span>
         <button className="font-semibold text-marca-700" onClick={() => setOrdem(ordem === 'valor' ? 'nome' : 'valor')}>Ordem: {ordem === 'valor' ? 'maior compra' : 'nome'}</button>
       </div>
-      <div className="grid grid-cols-3 gap-2"><Cartao rotulo="Clientes" valor={String(lista.length)} /><Cartao rotulo="Compraram" valor={String(compraram)} /><Cartao rotulo="Vendido" valor={brl(total)} destaque /></div>
+      <div className="grid grid-cols-2 gap-2"><Cartao rotulo="Clientes" valor={String(lista.length)} /><Cartao rotulo="Compraram" valor={String(compraram)} /><Cartao rotulo="Vendido" valor={brl(total)} destaque /></div>
       <ul className="cartao divide-y divide-stone-100 p-0">
         {lista.map(({ c, r }) => (
           <li key={c.id}>
@@ -176,7 +176,7 @@ function FichaCliente({ c, d, f, voltar }: { c: Cliente; d: DadosCli; f: Filtro;
           ))}
         </dl>
       </section>
-      <div className="grid grid-cols-3 gap-2"><Cartao rotulo="Compras" valor={String(vendas.length)} /><Cartao rotulo="Ticket médio" valor={brl(vendas.length ? valor / vendas.length : 0)} /><Cartao rotulo="No período" valor={brl(valor)} destaque /></div>
+      <div className="grid grid-cols-2 gap-2"><Cartao rotulo="Compras" valor={String(vendas.length)} /><Cartao rotulo="Ticket médio" valor={brl(vendas.length ? valor / vendas.length : 0)} /><Cartao rotulo="No período" valor={brl(valor)} destaque /></div>
 
       {!!maisComprados.length && (
         <section className="cartao">
@@ -286,7 +286,7 @@ export function RelFornecedores(f: Filtro) {
   return (
     <div className="space-y-3">
       <Busca valor={q} onChange={setQ} placeholder="Nome, CNPJ ou cidade" />
-      <div className="grid grid-cols-3 gap-2"><Cartao rotulo="Fornecedores" valor={String(lista.length)} /><Cartao rotulo="Entradas" valor={String(total.qtd)} /><Cartao rotulo="Comprado" valor={brl(total.valor)} destaque /></div>
+      <div className="grid grid-cols-2 gap-2"><Cartao rotulo="Fornecedores" valor={String(lista.length)} /><Cartao rotulo="Entradas" valor={String(total.qtd)} /><Cartao rotulo="Comprado" valor={brl(total.valor)} destaque /></div>
       <ul className="cartao divide-y divide-stone-100 p-0">
         {lista.map(({ x, r }) => (
           <li key={x.id}>
@@ -355,7 +355,7 @@ function FichaFornecedor({ fo, entradas, produtos, f, voltar }: { fo: Forn | nul
           </dl>
         )}
       </section>
-      <div className="grid grid-cols-3 gap-2"><Cartao rotulo="Entradas" valor={String(entradas.length)} /><Cartao rotulo="Unidades" valor={num(unidades)} /><Cartao rotulo="Comprado" valor={brl(valor)} destaque /></div>
+      <div className="grid grid-cols-2 gap-2"><Cartao rotulo="Entradas" valor={String(entradas.length)} /><Cartao rotulo="Unidades" valor={num(unidades)} /><Cartao rotulo="Comprado" valor={brl(valor)} destaque /></div>
       <section className="cartao p-0">
         <h2 className="px-4 pt-3 font-bold">Entradas no período</h2>
         {!entradas.length && <p className="p-6 text-center text-sm text-stone-500">Nenhuma entrada no período.</p>}

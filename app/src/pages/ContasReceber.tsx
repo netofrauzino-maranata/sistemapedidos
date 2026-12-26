@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useOnline } from '../components/Layout'
-import { Aviso, Busca, Cabecalho, Folha, Icone, Vazio } from '../components/ui'
+import { Aviso, Busca, Cabecalho, CampoData, Folha, Icone, Vazio } from '../components/ui'
 import { arred, brl, data, dataHora, hojeISO, normalizar } from '../lib/formato'
 import { ehCliente, nomeCliente, useClientesMapa, useEmpresa, useFormas } from '../lib/hooks'
 import { abrirPdf, compartilharPdf, pdfRelatorio, type LinhaRelatorio } from '../lib/pdf'
@@ -129,12 +129,12 @@ export default function ContasReceber() {
           </div>
         )}
         {aba === 'pago' && (
-          <label className="block text-xs text-stone-500">Baixas desde<input type="date" className="campo" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} /></label>
+          <label className="block text-xs text-stone-500">Baixas desde<CampoData className="campo" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} /></label>
         )}
         {aba !== 'pago' && (
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-xs text-stone-500">Vencimento de<input type="date" className="campo" value={vencDe} onChange={(e) => setVencDe(e.target.value)} /></label>
-            <label className="text-xs text-stone-500">até<input type="date" className="campo" value={vencAte} onChange={(e) => setVencAte(e.target.value)} /></label>
+            <label className="text-xs text-stone-500">Vencimento de<CampoData className="campo" value={vencDe} onChange={(e) => setVencDe(e.target.value)} /></label>
+            <label className="text-xs text-stone-500">até<CampoData className="campo" value={vencAte} onChange={(e) => setVencAte(e.target.value)} /></label>
           </div>
         )}
         <Busca valor={q} onChange={setQ} placeholder="Cliente, código, título ou pedido" />
@@ -305,7 +305,7 @@ function DetalheTitulo({ titulo: x, formas, onFechar, onMudou, onFiltrarCliente 
             <p className="text-xs font-semibold uppercase text-stone-500">Dar baixa</p>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs text-stone-500">Valor recebido<input className="campo" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} /></label>
-              <label className="text-xs text-stone-500">Data<input type="date" className="campo" value={dataB} onChange={(e) => setDataB(e.target.value)} /></label>
+              <label className="text-xs text-stone-500">Data<CampoData className="campo" value={dataB} onChange={(e) => setDataB(e.target.value)} /></label>
               <label className="text-xs text-stone-500">Desconto<input className="campo" inputMode="decimal" value={desconto} placeholder="0,00" onChange={(e) => setDesconto(e.target.value)} /></label>
               <label className="text-xs text-stone-500">Juros / multa<input className="campo" inputMode="decimal" value={juros} placeholder="0,00" onChange={(e) => setJuros(e.target.value)} /></label>
             </div>
@@ -353,7 +353,7 @@ function BaixaEmLote({ titulos, formas, onFechar, onFeito }: { titulos: Titulo[]
     <Folha aberta onFechar={onFechar} titulo="Baixar títulos marcados">
       <div className="space-y-3 text-sm">
         <p>{titulos.length} título(s), valor total <b>{brl(total)}</b>. Cada um é quitado pelo saldo.</p>
-        <label className="block text-xs text-stone-500">Data do recebimento<input type="date" className="campo" value={dataB} onChange={(e) => setDataB(e.target.value)} /></label>
+        <label className="block text-xs text-stone-500">Data do recebimento<CampoData className="campo" value={dataB} onChange={(e) => setDataB(e.target.value)} /></label>
         <label className="block text-xs text-stone-500">Forma (vazio = a do título)<SelectForma formas={formas} valor={forma} onChange={setForma} /></label>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <button className="btn-primario w-full" disabled={salvando} onClick={() => void baixar()}>
@@ -416,8 +416,8 @@ function NovoTitulo({ formas, onFechar, onFeito }: { formas: Formas; onFechar: (
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs text-stone-500">Valor<input className="campo" inputMode="decimal" value={valor} placeholder="0,00" onChange={(e) => setValor(e.target.value)} /></label>
           <label className="text-xs text-stone-500">Nº do título<input className="campo" value={numero} placeholder="automático" onChange={(e) => setNumero(e.target.value)} /></label>
-          <label className="text-xs text-stone-500">Emissão<input type="date" className="campo" value={emissao} onChange={(e) => setEmissao(e.target.value)} /></label>
-          <label className="text-xs text-stone-500">Vencimento<input type="date" className="campo" value={venc} onChange={(e) => setVenc(e.target.value)} /></label>
+          <label className="text-xs text-stone-500">Emissão<CampoData className="campo" value={emissao} onChange={(e) => setEmissao(e.target.value)} /></label>
+          <label className="text-xs text-stone-500">Vencimento<CampoData className="campo" value={venc} onChange={(e) => setVenc(e.target.value)} /></label>
         </div>
         <label className="block text-xs text-stone-500">Forma<SelectForma formas={formas} valor={forma} onChange={setForma} /></label>
         <input className="campo" placeholder="Observação (opcional)" value={obs} onChange={(e) => setObs(e.target.value)} />

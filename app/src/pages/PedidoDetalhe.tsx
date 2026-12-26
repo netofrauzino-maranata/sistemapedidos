@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useOnline } from '../components/Layout'
+import { CartaoLayout } from '../components/LayoutLoja'
 import { Aviso, Cabecalho, Icone } from '../components/ui'
 import { repetirPedido } from '../lib/repetir'
 import { useAuth } from '../lib/auth'
@@ -184,6 +185,8 @@ export default function PedidoDetalhe() {
             <div className="flex justify-between text-lg font-extrabold text-marca-700"><span>Total</span><span>{brl(p.total)}</span></div>
           </div>
         </div>
+
+        <CartaoLayout clienteId={p.cliente_id} />
 
         {p.observacao && <div className="cartao text-sm"><b>Observação:</b> {p.observacao}</div>}
         {gestor && p.observacao_interna && <div className="cartao text-sm"><b>Interna:</b> {p.observacao_interna}</div>}

@@ -1,6 +1,6 @@
 // Tipos espelhando as tabelas do Supabase (supabase/migrations).
 
-export type Papel = 'gestor' | 'vendedor'
+export type Papel = 'gestor' | 'vendedor' | 'motorista'
 export type StatusPedido = 'orcamento' | 'pendente' | 'confirmado' | 'faturado' | 'entregue' | 'cancelado'
 export type SyncStatus = 'pendente' | 'ok' | 'erro'
 
@@ -36,7 +36,7 @@ export interface Empresa {
   atualizado_em: string
 }
 
-export interface Categoria { id: string; nome: string; ordem: number; ativo: boolean; atualizado_em: string }
+export interface Categoria { id: string; nome: string; ordem: number; mostrar_catalogo?: boolean; ativo: boolean; atualizado_em: string }
 export interface CondicaoPagamento { id: string; nome: string; parcelas_dias: number[]; ativo: boolean; atualizado_em: string }
 export interface FormaPagamento { id: string; nome: string; codigo_nfe: string | null; ativo: boolean; conta_como_venda?: boolean; atualizado_em: string }
 export interface Fornecedor { id: string; nome: string; cpf_cnpj: string | null; telefone: string | null; cidade: string | null; uf: string | null; ativo: boolean; atualizado_em: string }
@@ -63,6 +63,8 @@ export interface Produto {
   controla_validade: boolean
   foto_url: string | null
   mostrar_catalogo: boolean
+  ordem_catalogo?: number | null // ordem dentro da categoria no catálogo (vazio = depois, por nome)
+  destaque?: boolean // aparece também em Destaques, no topo do catálogo
   ativo: boolean
   atualizado_em: string
 }
@@ -120,6 +122,23 @@ export interface Cliente {
   atualizado_em?: string
   _sync?: SyncStatus
   _erro?: string
+}
+
+// Foto do layout da loja: como uma prateleira do cliente deve ficar.
+export interface LayoutFoto {
+  id: string
+  cliente_id: string
+  titulo: string // "Prateleira A", "Ponta de gôndola"...
+  observacao: string | null
+  ordem: number
+  caminho: string // arquivo no bucket privado "layouts"
+  fotografado_em: string
+  ativo: boolean
+  atualizado_em?: string
+  _sync?: SyncStatus
+  _erro?: string
+  _mudou?: string // muda a cada alteração local (para não perder edição feita durante o envio)
+  _foto_pendente?: boolean // o arquivo ainda não subiu
 }
 
 export interface ItemPedido {

@@ -2,6 +2,19 @@ const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
 
 export const brl = (v: number | null | undefined) => moeda.format(Number(v ?? 0))
+// Preço para campo de digitação, sempre com os centavos: 6.5 -> "6,50". Só passa de 2 casas se o valor tiver mais (ex.: custo 4,6789).
+export function precoTxt(v: number | null | undefined) {
+  if (v === null || v === undefined) return ''
+  const [int, dec = ''] = String(arred(Number(v), 4)).split('.')
+  return `${int},${dec.padEnd(2, '0')}`
+}
+// Lê o que foi digitado ("6,50", "6.50" ou "1.234,56"). Vazio = null, inválido = NaN.
+export function lerPreco(s: string, casas = 2): number | null {
+  const t = s.trim()
+  if (!t) return null
+  const v = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(v) && v >= 0 ? arred(v, casas) : NaN
+}
 export const num = (v: number | null | undefined) => numero.format(Number(v ?? 0))
 
 export function data(v: string | null | undefined) {
@@ -59,7 +72,8 @@ export const normalizar = (s: string | null | undefined) =>
 
 export const uuid = () => crypto.randomUUID()
 
-export const arred = (v: number, casas = 2) => Math.round((v + Number.EPSILON) * 10 ** casas) / 10 ** casas
+// O toPrecision tira a sujeira do ponto flutuante (3 x 0,335 = 1,00499...), para bater com o arredondamento do banco.
+export const arred = (v: number, casas = 2) => Math.round(Number((v * 10 ** casas).toPrecision(13))) / 10 ** casas
 
 // Busca de produto: só números = código (002, 2) ou código de barras; texto = descrição.
 export function filtrarProdutos<T extends { codigo: string; nome: string; marca?: string | null; gtin?: string | null }>(lista: T[], busca: string): T[] {

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Cabecalho, Icone } from '../components/ui'
+import { TrocarSenha } from '../components/TrocarSenha'
 import { IndicadorSync, useEstadoSync } from '../components/Layout'
 import { useAuth } from '../lib/auth'
 import { dataHora } from '../lib/formato'
@@ -16,6 +17,7 @@ export default function Mais() {
     ['/estoque/entradas', 'Histórico de entradas', 'livro', true],
     ['/catalogo-pedidos', 'Catálogo online (link e pedidos)', 'pedido', false],
     ['/catalogo', 'Catálogo em PDF', 'livro', false],
+    ['/config/catalogo', 'Editar catálogo (ordem, destaques)', 'editar', true],
     ['/config/impressora', 'Impressora Bluetooth', 'impressora', false],
     ['/relatorios', 'Relatórios', 'grafico', false],
     // A nota sai pelo botão Emitir NF dentro do pedido. Aqui ficam a configuração
@@ -52,6 +54,7 @@ export default function Mais() {
             <Icone nome="sync" className={sync.sincronizando ? 'h-5 w-5 animate-spin' : 'h-5 w-5'} /> Sincronizar agora
           </button>
         </div>
+        <TrocarSenha />
         <button className="btn-perigo w-full" onClick={() => void sair()}><Icone nome="sair" /> Sair</button>
         <p className="text-center text-xs text-stone-400">Maranata Pedidos · versão {__VERSAO__}</p>
       </main>
