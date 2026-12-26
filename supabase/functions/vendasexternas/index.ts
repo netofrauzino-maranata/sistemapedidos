@@ -281,6 +281,9 @@ function explicarErro(msg: string) {
   if (/\b130\b/.test(msg) || /estoque|dispon[ií]vel/i.test(msg)) {
     return msg + ' · O VendasExternas recusou por falta de estoque lá. Dê entrada/ajuste o estoque no VendasExternas ou lance esse pedido pelo espelho.'
   }
+  if (clienteInvalido(msg)) {
+    return msg + ' · O cadastro deste cliente no VendasExternas não foi reconhecido. Confira lá, pelo CNPJ/CPF, se ele existe e está ativo.'
+  }
   return msg
 }
 
@@ -294,6 +297,23 @@ async function pagamentoDoCliente(ch: Chaves, codigo: number) {
     if (!meio && !cond) return null
     return semVazios({ MEIO_PAGAMENTO: meio ? { CODIGO: meio } : undefined, CONDICAO_PAGAMENTO: cond ? { CODIGO: cond } : undefined })
   } catch { return null }
+}
+
+// O código do cliente guardado aqui pode deixar de valer lá (cadastro refeito ou
+// unificado no painel). Procura de novo pelo CNPJ/CPF e refaz a ligação.
+const clienteInvalido = (e: unknown) => /modelo CLIENTES\b/i.test(String(e))
+async function religarCliente(ch: Chaves, clienteId: string, codigoAtual: number): Promise<number | null> {
+  const { data: c } = await admin.from('clientes').select('cpf_cnpj').eq('id', clienteId).maybeSingle()
+  const doc = dig(c?.cpf_cnpj)
+  if (!doc) return null
+  const novo = await buscar(ch, 'clientes', `DOCUMENTO:IGUAL:${doc}`).catch(() => null)
+  if (!novo || novo === Number(codigoAtual)) return null
+  const { error } = await admin.from('ve_vinculos').upsert({
+    entidade: 'cliente', registro_id: clienteId, ve_codigo: novo, origem: 'vinculado',
+    enviado_em: new Date().toISOString(), erro: null,
+  })
+  if (error) throw error
+  return novo
 }
 
 async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
@@ -327,7 +347,7 @@ async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
       if (enviados.get(p.id)?.ve_codigo) { resultado.ja_enviados++; continue }
       if (['orcamento', 'cancelado'].includes(p.status)) throw new Error(`Pedido ${p.status} não vai para nota`)
       if (/troca/i.test(p.formas_pagamento?.nome ?? '')) throw new Error('Troca não vai para nota')
-      const cliente = cod('cliente', p.cliente_id)
+      let cliente = cod('cliente', p.cliente_id)
       if (!cliente) {
         const ve = (vincs ?? []).find((v: any) => v.entidade === 'cliente' && v.registro_id === p.cliente_id)
         throw new Error('Cliente não ligado ao VendasExternas' + (ve?.erro ? ': ' + ve.erro : ' (envie os cadastros)'))
@@ -365,13 +385,27 @@ async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
       })
       // Pagamento: não mandamos o do app. Vale o parametrizado no cadastro do
       // cliente lá. Se a API exigir, usa a forma/condição do próprio cadastro dele.
+      const enviar = async () => {
+        try {
+          return await ve(ch, 'POST', '/atendimentos', corpo)
+        } catch (e) {
+          const pg = await pagamentoDoCliente(ch, cliente)
+          if (!pg || !/pagamento|meio|condi/i.test(String(e))) throw e
+          return await ve(ch, 'POST', '/atendimentos', { ...corpo, PAGAMENTOS: [{ VALOR: n2(p.total), ...pg }] })
+        }
+      }
       let j: any
       try {
-        j = await ve(ch, 'POST', '/atendimentos', corpo)
+        j = await enviar()
       } catch (e) {
-        const pg = await pagamentoDoCliente(ch, cliente)
-        if (!pg || !/pagamento|meio|condi/i.test(String(e))) throw e
-        j = await ve(ch, 'POST', '/atendimentos', { ...corpo, PAGAMENTOS: [{ VALOR: n2(p.total), ...pg }] })
+        // Recusado por causa do cliente (nada foi criado lá): religa e tenta uma vez
+        const novo = clienteInvalido(e) ? await religarCliente(ch, p.cliente_id, cliente) : null
+        if (!novo) throw e
+        const v: any = (vincs ?? []).find((x: any) => x.entidade === 'cliente' && x.registro_id === p.cliente_id)
+        if (v) v.ve_codigo = novo // outros pedidos do mesmo cliente neste envio
+        cliente = novo
+        corpo.CLIENTE = { CODIGO: novo }
+        j = await enviar()
       }
       const codigo = Number(j?.CODIGO) || null
       await admin.from('ve_pedidos').upsert({ pedido_id: p.id, ve_codigo: codigo, enviado_em: new Date().toISOString(), erro: null })
