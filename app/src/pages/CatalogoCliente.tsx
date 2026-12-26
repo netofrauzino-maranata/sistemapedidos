@@ -14,6 +14,23 @@ interface DadosCat { cliente: string | null; empresa: { nome: string; telefone: 
 
 const OUTROS = 'Outros'
 
+// Grade sem buracos: no celular são 2 colunas, então se a categoria tem número ímpar de itens
+// o último ocupa a linha inteira, deitado (foto à esquerda). Em tela maior são 3 colunas
+// (grade de 6): sobrando 1 item ele ocupa a linha inteira; sobrando 2, cada um ocupa metade.
+// Classes escritas por inteiro para o Tailwind encontrar.
+function formatoCartao(i: number, n: number) {
+  const largoCel = n % 2 === 1 && i === n - 1
+  const resto = n % 3
+  const largoTela = resto === 1 && i === n - 1
+  const metadeTela = resto === 2 && i >= n - 2
+  const cartao = [
+    largoCel ? 'col-span-2 flex-row' : 'col-span-1 flex-col',
+    largoTela ? 'sm:col-span-6 sm:flex-row' : metadeTela ? 'sm:col-span-3 sm:flex-col' : 'sm:col-span-2 sm:flex-col',
+  ].join(' ')
+  const foto = [largoCel ? 'w-1/2' : 'w-full', largoTela ? 'sm:w-1/3' : 'sm:w-full'].join(' ')
+  return { cartao, foto }
+}
+
 export default function CatalogoCliente() {
   const { token = '' } = useParams()
   const geral = !token // link único (/loja): preço padrão, pede nome e celular
@@ -136,16 +153,17 @@ export default function CatalogoCliente() {
         {grupos.map((g) => (
           <section key={g.c}>
             {categorias.length > 1 && <h2 className="mb-2 flex items-center gap-2 font-extrabold uppercase tracking-wide text-marca-800"><span className="h-5 w-1.5 rounded bg-destaque" />{g.c === DESTAQUES ? '★ ' : ''}{g.c}</h2>}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {g.ps.map((p) => {
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+              {g.ps.map((p, i) => {
+                const f = formatoCartao(i, g.ps.length)
                 const qtd = carrinho[p.id] ?? 0
                 return (
-                  <article key={p.id} className={'flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ' + (qtd ? 'ring-2 ring-marca-500' : 'ring-stone-200')}>
-                    <div className="flex aspect-square items-center justify-center bg-white">
+                  <article key={p.id} className={`${f.cartao} flex overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ` + (qtd ? 'ring-2 ring-marca-500' : 'ring-stone-200')}>
+                    <div className={`${f.foto} flex aspect-square shrink-0 items-center justify-center self-center bg-white`}>
                       {fotoDoProduto(p) ? <img src={fotoDoProduto(p)!} alt={p.nome} loading="lazy" className="h-full w-full object-contain" />
                         : <img src="/logo.png" alt="" className="w-2/3 opacity-20" />}
                     </div>
-                    <div className="flex flex-1 flex-col gap-1 p-2.5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
                       <p className="line-clamp-2 text-sm font-semibold leading-tight">{p.nome}</p>
                       <p className="text-[11px] text-stone-500">Cód. {p.codigo} · {p.unidade}{p.qtd_embalagem > 1 ? ` c/ ${num(p.qtd_embalagem)}` : ''}</p>
                       {p.descricao && <p className="line-clamp-3 text-[11px] leading-snug text-stone-600">{p.descricao}</p>}
