@@ -4,12 +4,13 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  define: { __VERSAO__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
+  define: { __VERSAO__: JSON.stringify(new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16)) },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: null, // quem registra e procura versão nova é src/lib/atualizacao.ts
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'logo.png', 'mascote.png'],
       manifest: {
         name: 'Maranata Pedidos',

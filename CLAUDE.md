@@ -133,6 +133,9 @@ A API documentada cria/atualiza clientes e produtos. **POST /atendimentos existe
 ## Contas a receber
 `contas_receber` (títulos) + `recebimentos` (baixas), migração `20261206010000`; visão `vw_contas_receber` (saldo = valor - (pago + desconto - juros), situação aberto/vencido/pago/cancelado). Só gestor (RLS). Título nasce do pedido pelo trigger `tg_pedidos_titulos` (`_gerar_titulos_pedido`): status que baixa estoque, forma que conta como venda (Trocas não), uma parcela por prazo de `parcelas_dias`, número `pedido/parcela-total`. Sem baixa, acompanha o pedido (refaz/cancela); com baixa, não mexe mais. Baixa por `baixar_titulo` (parcial, desconto, juros), estorno por `estornar_recebimento`. Tela `pages/ContasReceber.tsx` (`/receber`, Mais > Contas a receber): abas Resumo (`ContasReceberResumo.tsx`: período, emitido x recebido, posição de hoje, a vencer por faixa, mês a mês 12 meses, recebido por forma, PDF), em aberto/vencidos (filtro de vencimento)/recebidos, baixa em lote, título avulso, PDF; resumo no cadastro do cliente. Lê direto do servidor (precisa de internet). Os 59 títulos em aberto do sistema antigo entraram com `origem = 'importado'` (06/12/2026). Teste: `supabase/tests/contas_receber.sql` depois de `fluxo_estoque.sql`.
 
+## Versão nova no celular (PWA)
+`lib/atualizacao.ts` registra o service worker e procura versão nova ao abrir, ao voltar para a tela, ao voltar a internet e a cada 30 min. Com versão nova, `components/AvisoVersao.tsx` recarrega sozinho só no Início (nada digitado lá) e mostra faixa amarela "Atualizar" nas outras telas e no motorista. O catálogo público (`/loja`, `/c/`) não mostra aviso, para o cliente não perder o carrinho. Mais mostra a versão com data e hora (Brasília) da publicação.
+
 ## Dados de clientes
 O repositório é público: nunca coloque aqui planilhas, scripts de importação ou qualquer dado de clientes.
 
