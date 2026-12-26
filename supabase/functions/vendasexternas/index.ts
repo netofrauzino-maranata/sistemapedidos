@@ -10,7 +10,7 @@
 // app, e a forma/condição de pagamento ficam as do cadastro do cliente lá.
 //
 // Ações (POST JSON):
-//   { acao: 'testar' }
+//   { acao: 'testar' }  testa a conexão e confere a ligação de todos os clientes
 //   { acao: 'sincronizar', entidade: 'cliente' | 'produto', ids: uuid[] }  (até 25 por chamada)
 //   { acao: 'opcoes' }  meios de pagamento, condições e vendedores de lá (para o de/para)
 //   { acao: 'enviar_pedidos', ids: uuid[], auto_cadastrar?: boolean }  cria os pedidos lá
@@ -257,7 +257,13 @@ async function testar(ch: Chaves) {
     }
     const msg = unidade ? 'Conectado.' : 'Conectado. Unidade de negócio não encontrada: produtos novos irão sem preço.'
     await admin.from('integracao_ve').update({ testado_em: new Date().toISOString(), teste_ok: true, teste_msg: msg, unidade_negocio: unidade }).eq('id', 1)
-    return { ok: true, mensagem: msg, unidade }
+    let clientes = ''
+    try {
+      const c = await conferirClientes(ch)
+      const resto = c.total - c.certos - c.corrigidos
+      clientes = ` Clientes conferidos: ${c.total}. Certos: ${c.certos}. Corrigidos agora: ${c.corrigidos}.${resto ? ` Para olhar: ${resto}.` : ''}`
+    } catch (e) { clientes = ' Não deu para conferir os clientes: ' + (e instanceof Error ? e.message : String(e)) }
+    return { ok: true, mensagem: msg + clientes, unidade }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     await admin.from('integracao_ve').update({ testado_em: new Date().toISOString(), teste_ok: false, teste_msg: msg }).eq('id', 1)
@@ -302,12 +308,80 @@ async function pagamentoDoCliente(ch: Chaves, codigo: number) {
 // O código do cliente guardado aqui pode deixar de valer lá (cadastro refeito ou
 // unificado no painel). Procura de novo pelo CNPJ/CPF e refaz a ligação.
 const clienteInvalido = (e: unknown) => /modelo CLIENTES\b/i.test(String(e))
+
+// Cadastros de lá com este CPF/CNPJ (tenta só números e depois com pontuação)
+async function clientesPorDoc(ch: Chaves, doc: string): Promise<{ codigo: number; ativo: boolean }[]> {
+  const mascara = doc.length === 14 ? doc.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+    : doc.length === 11 ? doc.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : null
+  for (const valor of [doc, mascara]) {
+    if (!valor) continue
+    const ler = (colunas: string) => ve(ch, 'GET', '/clientes?' + new URLSearchParams({
+      colunas, filtros: `DOCUMENTO:IGUAL:${valor}`, numero_registros: '10', registro_inicial: '0',
+    }))
+    // Se a API não aceitar a coluna SITUACAO, vale só o código
+    const j = await ler('CODIGO,SITUACAO').catch(() => ler('CODIGO'))
+    const l = (j?.REGISTROS ?? []).filter((x: any) => x?.CODIGO)
+      .map((x: any) => ({ codigo: Number(x.CODIGO), ativo: String(x.SITUACAO?.CODIGO ?? x.SITUACAO ?? 'A').toUpperCase() !== 'I' }))
+    if (l.length) return l
+  }
+  return []
+}
+
+// Confere a ligação de todos os clientes. Só lê o VendasExternas; o que muda é a
+// nossa tabela ve_vinculos. Detalhe (sem nomes) em ve_diagnostico.
+async function conferirClientes(ch: Chaves) {
+  const { data: clientes, error } = await admin.from('clientes').select('id, codigo, cpf_cnpj').eq('ativo', true).neq('eh_cliente', false)
+  if (error) throw error
+  const { data: vincs, error: e2 } = await admin.from('ve_vinculos').select('*').eq('entidade', 'cliente')
+  if (e2) throw e2
+  const mapa = new Map((vincs ?? []).map((v: any) => [v.registro_id, v]))
+  const itens: { codigo: number; antes: number | null; depois: number | null; situacao: string; achados?: unknown; erro?: string }[] = []
+  const conferir = async (c: any) => {
+    const v: any = mapa.get(c.id)
+    const antes = v?.ve_codigo ? Number(v.ve_codigo) : null
+    const doc = dig(c.cpf_cnpj)
+    const item = { codigo: c.codigo, antes, depois: antes, situacao: '' } as (typeof itens)[number]
+    itens.push(item)
+    try {
+      if (!doc) {
+        // Sem CPF/CNPJ só dá para saber se o código ainda existe lá
+        item.situacao = !antes ? 'sem_ligacao' : (await buscar(ch, 'clientes', `CODIGO:IGUAL:${antes}`)) ? 'ok_sem_doc' : 'codigo_sumiu'
+        return
+      }
+      const achados = await clientesPorDoc(ch, doc)
+      item.achados = achados
+      const ativos = achados.filter((x) => x.ativo)
+      if (antes && ativos.some((x) => x.codigo === antes)) { item.situacao = 'ok'; return }
+      if (ativos.length === 1) {
+        const { error } = await admin.from('ve_vinculos').upsert({
+          entidade: 'cliente', registro_id: c.id, ve_codigo: ativos[0].codigo, origem: 'vinculado', enviado_em: new Date().toISOString(), erro: null,
+        })
+        if (error) throw error
+        item.depois = ativos[0].codigo
+        item.situacao = antes ? 'corrigido' : 'ligado'
+      } else {
+        item.situacao = ativos.length ? 'varios_cadastros' : achados.length ? 'inativo_la' : 'doc_nao_achado'
+      }
+    } catch (e) {
+      item.situacao = 'falha'
+      item.erro = String(e instanceof Error ? e.message : e).slice(0, 200)
+    }
+  }
+  const fila = [...(clientes ?? [])]
+  await Promise.all(Array.from({ length: 6 }, async () => { for (let c = fila.shift(); c; c = fila.shift()) await conferir(c) }))
+  const n = (...s: string[]) => itens.filter((i) => s.includes(i.situacao)).length
+  const resumo = { total: itens.length, certos: n('ok', 'ok_sem_doc'), corrigidos: n('corrigido', 'ligado') }
+  await admin.from('ve_diagnostico').insert({ dados: { tipo: 'conferencia_clientes', resumo, itens } })
+  return resumo
+}
+
 async function religarCliente(ch: Chaves, clienteId: string, codigoAtual: number): Promise<number | null> {
   const { data: c } = await admin.from('clientes').select('cpf_cnpj').eq('id', clienteId).maybeSingle()
   const doc = dig(c?.cpf_cnpj)
   if (!doc) return null
-  const novo = await buscar(ch, 'clientes', `DOCUMENTO:IGUAL:${doc}`).catch(() => null)
-  if (!novo || novo === Number(codigoAtual)) return null
+  const ativos = (await clientesPorDoc(ch, doc).catch(() => [])).filter((x) => x.ativo && x.codigo !== Number(codigoAtual))
+  if (ativos.length !== 1) return null // nenhum ou mais de um: não adivinha
+  const novo = ativos[0].codigo
   const { error } = await admin.from('ve_vinculos').upsert({
     entidade: 'cliente', registro_id: clienteId, ve_codigo: novo, origem: 'vinculado',
     enviado_em: new Date().toISOString(), erro: null,
@@ -345,6 +419,7 @@ async function enviarPedidos(ch: Chaves, ids: string[], autoCadastrar = false) {
   for (const p of (peds ?? []).sort((a: any, b: any) => a.numero - b.numero)) {
     try {
       if (enviados.get(p.id)?.ve_codigo) { resultado.ja_enviados++; continue }
+      if (p.exportado_nfe_em) throw new Error('Pedido já marcado como lançado no VendasExternas. Não foi reenviado, para não sair nota em dobro.')
       if (['orcamento', 'cancelado'].includes(p.status)) throw new Error(`Pedido ${p.status} não vai para nota`)
       if (/troca/i.test(p.formas_pagamento?.nome ?? '')) throw new Error('Troca não vai para nota')
       let cliente = cod('cliente', p.cliente_id)
