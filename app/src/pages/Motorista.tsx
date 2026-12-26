@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { CartaoLayout } from '../components/LayoutLoja'
 import { TrocarSenha } from '../components/TrocarSenha'
 import { Aviso, Cabecalho, Folha, Icone, Vazio } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -233,6 +234,8 @@ function DetalheParada({ p, onMarcar, onLocal }: {
         </div>
       )}
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+
+      <CartaoLayout clienteId={c.id} className="rounded-xl p-3 ring-1 ring-stone-200" />
 
       {p.itens.length > 0 && (
         <div>

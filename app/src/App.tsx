@@ -5,6 +5,7 @@ import { useAuth } from './lib/auth'
 import { supabaseConfigurado } from './lib/supabase'
 import Catalogo from './pages/Catalogo'
 import ClienteForm from './pages/ClienteForm'
+import LayoutCliente from './pages/LayoutCliente'
 import Clientes from './pages/Clientes'
 import Empresa from './pages/Empresa'
 import Entrada from './pages/Entrada'
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="clientes" element={<Clientes />} />
         <Route path="clientes/novo" element={<ClienteForm />} />
         <Route path="clientes/:id" element={<ClienteForm />} />
+        <Route path="clientes/:id/layout" element={<LayoutCliente />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="produtos/novo" element={<SoGestor><ProdutoForm /></SoGestor>} />
         <Route path="produtos/:id" element={<ProdutoForm />} />

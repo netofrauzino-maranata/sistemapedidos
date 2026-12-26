@@ -124,6 +124,23 @@ export interface Cliente {
   _erro?: string
 }
 
+// Foto do layout da loja: como uma prateleira do cliente deve ficar.
+export interface LayoutFoto {
+  id: string
+  cliente_id: string
+  titulo: string // "Prateleira A", "Ponta de gôndola"...
+  observacao: string | null
+  ordem: number
+  caminho: string // arquivo no bucket privado "layouts"
+  fotografado_em: string
+  ativo: boolean
+  atualizado_em?: string
+  _sync?: SyncStatus
+  _erro?: string
+  _mudou?: string // muda a cada alteração local (para não perder edição feita durante o envio)
+  _foto_pendente?: boolean // o arquivo ainda não subiu
+}
+
 export interface ItemPedido {
   id: string
   produto_id: string

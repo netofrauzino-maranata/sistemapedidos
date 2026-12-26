@@ -1,3 +1,4 @@
+import { CartaoLayout } from '../components/LayoutLoja'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -160,6 +161,8 @@ export default function PedidoForm() {
           ) : <span className="flex-1 font-semibold text-marca-700">Escolher cliente</span>}
           <Icone nome="editar" className="h-4 w-4 text-stone-400" />
         </button>
+
+        <CartaoLayout clienteId={cliente?.id} />
 
         {/* itens */}
         <div className="cartao p-0">

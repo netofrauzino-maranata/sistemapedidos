@@ -1,4 +1,5 @@
 import { db } from './db'
+import { baixarLayoutsDaRota } from './layout'
 import { supabase } from './supabase'
 import type { Perfil } from './tipos'
 
@@ -101,6 +102,7 @@ export async function atualizarRotas(uid: string): Promise<void> {
   const { data, error } = await supabase.rpc('minhas_rotas')
   if (error) { if (erroDeRede(error)) return; throw new Error(error.message) }
   gravar(K_ROTAS, data ?? [])
+  await baixarLayoutsDaRota([...new Set(((data ?? []) as Rota[]).flatMap((r) => r.paradas.map((p) => p.cliente.id)))])
   localStorage.setItem(K_QUANDO, new Date().toISOString())
 }
 

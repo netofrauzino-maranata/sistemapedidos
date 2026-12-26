@@ -1,7 +1,8 @@
 import type { Table } from 'dexie'
 import { db, getMeta, setMeta } from './db'
+import { enviarLayouts, guardarFotosLayout } from './layout'
 import { supabase } from './supabase'
-import type { Cliente, ItemPedido, Pedido } from './tipos'
+import type { Cliente, ItemPedido, LayoutFoto, Pedido } from './tipos'
 
 // =====================================================================
 // Sincronização offline first
@@ -222,6 +223,16 @@ export function sincronizar(): Promise<void> {
       })
       await baixarEstoque()
       await baixarPedidos()
+      // por último, para uma falha nas fotos nunca segurar pedidos e estoque
+      const gestor = (await db.perfis.get(s.session.user.id))?.papel === 'gestor'
+      await enviarLayouts()
+      await baixarTabela('cliente_layouts', db.layouts, async (l) => {
+        const local = await db.layouts.get((l as LayoutFoto).id)
+        if (local && local._sync !== 'ok') return false // alteração local ainda não enviada
+        ;(l as LayoutFoto)._sync = 'ok'
+        return true
+      })
+      void guardarFotosLayout(!gestor).catch(() => { /* tenta de novo na próxima */ })
       const agora = new Date().toISOString()
       localStorage.setItem('maranata-ultimo-sync', agora)
       emitir({ ultimo: agora })
