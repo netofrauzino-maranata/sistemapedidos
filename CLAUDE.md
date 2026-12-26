@@ -120,7 +120,7 @@ Gestor edita tudo em Produtos > (produto) ou cadastra pelo botão Novo produto. 
 `clientes.eh_cliente` / `eh_fornecedor` (pelo menos um). Trigger `tg_clientes_fornecedor` cria/atualiza `fornecedores` com o mesmo id, que é o que a Entrada e o relatório usam. Listas de venda filtram `eh_cliente !== false` (`ehCliente` em `hooks.ts`).
 
 ## Impressão térmica
-Três modos em `lib/impressora.ts` (config por celular, localStorage): `direto` (`lib/impressoraDireta.ts`: Web Serial sobre Bluetooth clássico, Chrome 138+ no Android, impressora pareada no celular; não existe em WebView nem no iPhone), `rawbt` (padrão, app RawBT) e `bluetooth` (BLE). No direto a conexão abre e fecha a cada impressão, para outro celular poder usar a impressora.
+Três modos em `lib/impressora.ts` (config por celular, localStorage): `direto` (`lib/impressoraDireta.ts`: Web Serial sobre Bluetooth clássico, Chrome 138+ no Android, impressora pareada no celular; não existe em WebView nem no iPhone; `requestPort` precisa do filtro SPP, senão o Chrome não pede a permissão "Dispositivos por perto" e a lista abre vazia), `rawbt` (padrão, app RawBT) e `bluetooth` (BLE). No direto a conexão abre e fecha a cada impressão, para outro celular poder usar a impressora.
 
 ## Rodapé do cupom
 `empresa.rodape_cupom` (gestor edita em Mais > Impressora Bluetooth, vale para todos os celulares). Nulo = `rodape_pedido` + "APP MARANATA PEDIDOS"; vazio = sem mensagem. `rodape_pedido` é só do PDF.

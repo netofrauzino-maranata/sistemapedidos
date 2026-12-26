@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { db } from '../lib/db'
 import { useEmpresa } from '../lib/hooks'
 import { cupomTeste, imprimir, lerConfig, rodapeCupom, salvarConfig, type ConfigImpressora } from '../lib/impressora'
-import { escolherImpressora, impressoraEscolhida, temImpressaoDireta } from '../lib/impressoraDireta'
+import { escolherImpressora, impressoraEscolhida, temImpressaoDireta, versaoChrome } from '../lib/impressoraDireta'
 import { supabase } from '../lib/supabase'
 import type { Empresa } from '../lib/tipos'
 
@@ -57,7 +57,7 @@ export default function Impressora() {
           </div>
           {c.modo === 'direto' && (temImpressaoDireta() ? <>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-              <li>Ligue a impressora e faça o pareamento no <b>Bluetooth do celular</b> (senha comum: 0000 ou 1234).</li>
+              <li>Ligue a impressora e faça o pareamento no <b>Bluetooth do celular</b> (MPT-III: senha 0000).</li>
               <li>Toque em <b>Escolher impressora</b> e selecione ela na lista. Se o Chrome pedir permissão, aceite.</li>
               <li>Toque em <b>Teste de impressão</b>, no fim da tela.</li>
             </ol>
@@ -65,6 +65,11 @@ export default function Impressora() {
               <Icone nome="impressora" /> {escolhida ? 'Trocar impressora' : 'Escolher impressora'}
             </button>
           </> : <Aviso tipo="erro">Este navegador não imprime direto. No Android, atualize o Google Chrome pela Play Store e abra o app por ele. No iPhone não funciona.</Aviso>)}
+          {c.modo === 'direto' && (
+            <p className="text-xs text-stone-500">
+              Neste celular: Chrome {versaoChrome() ?? 'não encontrado'} · impressão direta {temImpressaoDireta() ? 'disponível' : 'indisponível'} · impressora {escolhida ? 'escolhida' : 'não escolhida'}
+            </p>
+          )}
           {c.modo === 'rawbt' && (
             <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
               <li>Instale o app <b>RawBT</b> na Play Store (grátis).</li>
