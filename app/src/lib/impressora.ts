@@ -1,15 +1,17 @@
 // Impressão do pedido em impressora térmica Bluetooth (ESC/POS), cupom 58 ou 80 mm.
-// Dois caminhos:
-//  1. App RawBT (Android): funciona com qualquer impressora Bluetooth, inclusive as
+// Três caminhos:
+//  1. Direto (Android, Chrome 138+): impressora Bluetooth comum, pareada no celular (impressoraDireta.ts).
+//  2. App RawBT (Android): funciona com qualquer impressora Bluetooth, inclusive as
 //     "clássicas" como a MPT-III. O app Maranata manda o cupom pronto para o RawBT imprimir.
-//  2. Bluetooth direto pelo Chrome: só para impressoras Bluetooth LE (BLE).
+//  3. Bluetooth LE pelo Chrome: só para impressoras BLE.
 // A configuração fica guardada no próprio celular.
 import { dataHora, foneFormatado } from './formato'
 import type { Cliente, CondicaoPagamento, Empresa, FormaPagamento, Pedido, Perfil } from './tipos'
+import { imprimirDireto } from './impressoraDireta'
 import { NOME_RELATORIO, porCliente, rotuloCliente, somarItens, totaisCarga, type DadosCarga, type TipoRelatorioCarga } from './carga'
 
 export interface ConfigImpressora {
-  modo: 'rawbt' | 'bluetooth'
+  modo: 'direto' | 'rawbt' | 'bluetooth'
   largura: 58 | 80
   logo: boolean
   qr: boolean
@@ -252,6 +254,7 @@ async function conectarBle(): Promise<Caracteristica> {
 }
 
 export async function imprimir(bytes: Uint8Array, cfg: ConfigImpressora) {
+  if (cfg.modo === 'direto') return imprimirDireto(bytes)
   if (cfg.modo === 'rawbt') {
     const b64 = base64(bytes)
     // abre o app RawBT; se não estiver instalado, o Android leva para a Play Store
