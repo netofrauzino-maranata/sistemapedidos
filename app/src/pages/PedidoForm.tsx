@@ -123,7 +123,10 @@ export default function PedidoForm() {
     if (!p!.itens.length) return setErro('Adicione pelo menos um produto.')
     if (total < 0) return setErro('O desconto é maior que o pedido.')
     const pedido: Pedido = {
-      ...p!, numero: p!.numero ?? null, vendedor_id: p!.vendedor_id ?? perfil!.id,
+      ...p!,
+      // pedido novo vale a data em que foi salvo: o rascunho pode ter ficado aberto de outro dia
+      data_pedido: id ? p!.data_pedido : new Date().toISOString(),
+      numero: p!.numero ?? null, vendedor_id: p!.vendedor_id ?? perfil!.id,
       desconto: descontoTotal, subtotal, total, _sync: 'pendente', _erro: undefined,
     }
     await db.pedidos.put(pedido)
